@@ -896,241 +896,8 @@
     let cloudSyncDebounceTimer = null;
 
     // -------------------------------------------------------------------------
-    // 1. 내장 기본 자산 (SVG 데이터 URI — 외부 이미지 깨짐 방지)
+    // 1. 표정 효과 옵션 & 초기 빈 게임 상태 생성
     // -------------------------------------------------------------------------
-    function svgToDataUri(svgStr) {
-      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr.trim());
-    }
-
-    const BUILTIN_BACKGROUNDS = [
-      {
-        id: 'bg-classroom-sunset',
-        name: '노을 진 교실',
-        url: svgToDataUri(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
-            <defs>
-              <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#311b47"/>
-                <stop offset="50%" stop-color="#b84a62"/>
-                <stop offset="100%" stop-color="#f6a05b"/>
-              </linearGradient>
-              <linearGradient id="floor1" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#3a232b"/>
-                <stop offset="100%" stop-color="#1b1117"/>
-              </linearGradient>
-            </defs>
-            <rect width="1280" height="720" fill="#2a1a24"/>
-            <rect x="70" y="60" width="760" height="390" fill="url(#sky1)" rx="6"/>
-            <circle cx="480" cy="340" r="88" fill="#ffd28a" opacity="0.88"/>
-            <rect x="70" y="60" width="760" height="390" fill="none" stroke="#1e1218" stroke-width="18"/>
-            <line x1="320" y1="60" x2="320" y2="450" stroke="#1e1218" stroke-width="14"/>
-            <line x1="575" y1="60" x2="575" y2="450" stroke="#1e1218" stroke-width="14"/>
-            <line x1="70" y1="255" x2="830" y2="255" stroke="#1e1218" stroke-width="10"/>
-            <rect x="910" y="95" width="310" height="270" fill="#1d3a2f" stroke="#5c3a21" stroke-width="14" rx="4"/>
-            <rect x="0" y="490" width="1280" height="230" fill="url(#floor1)"/>
-            <polygon points="70,450 830,450 1120,720 180,720" fill="#f9a861" opacity="0.16"/>
-          </svg>
-        `)
-      },
-      {
-        id: 'bg-starry-rooftop',
-        name: '별빛 학교 옥상',
-        url: svgToDataUri(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
-            <defs>
-              <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#070b1e"/>
-                <stop offset="65%" stop-color="#172554"/>
-                <stop offset="100%" stop-color="#312e81"/>
-              </linearGradient>
-            </defs>
-            <rect width="1280" height="720" fill="url(#nightSky)"/>
-            <circle cx="980" cy="145" r="52" fill="#fef3c7" opacity="0.92"/>
-            <circle cx="1000" cy="132" r="46" fill="#0d1533"/>
-            <g fill="#ffffff" opacity="0.85">
-              <circle cx="140" cy="110" r="2.2"/><circle cx="290" cy="70" r="1.8"/><circle cx="430" cy="160" r="2.5"/>
-              <circle cx="620" cy="95" r="2"/><circle cx="780" cy="140" r="1.6"/><circle cx="1140" cy="90" r="2.2"/>
-              <circle cx="210" cy="240" r="1.5"/><circle cx="520" cy="220" r="2"/><circle cx="840" cy="260" r="1.8"/>
-            </g>
-            <rect x="0" y="470" width="1280" height="250" fill="#0f172a"/>
-            <g stroke="#334155" stroke-width="4" opacity="0.7">
-              <line x1="0" y1="360" x2="1280" y2="360"/>
-              <line x1="0" y1="415" x2="1280" y2="415"/>
-              <line x1="120" y1="350" x2="120" y2="480"/>
-              <line x1="360" y1="350" x2="360" y2="480"/>
-              <line x1="640" y1="350" x2="640" y2="480"/>
-              <line x1="920" y1="350" x2="920" y2="480"/>
-              <line x1="1160" y1="350" x2="1160" y2="480"/>
-            </g>
-          </svg>
-        `)
-      },
-      {
-        id: 'bg-rainy-cafe',
-        name: '비 오는 카페',
-        url: svgToDataUri(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
-            <defs>
-              <linearGradient id="cafeWall" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#271c19"/>
-                <stop offset="100%" stop-color="#17100e"/>
-              </linearGradient>
-              <linearGradient id="rainWin" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#1e293b"/>
-                <stop offset="100%" stop-color="#334155"/>
-              </linearGradient>
-            </defs>
-            <rect width="1280" height="720" fill="url(#cafeWall)"/>
-            <rect x="140" y="70" width="1000" height="390" fill="url(#rainWin)" stroke="#3e2723" stroke-width="18" rx="8"/>
-            <g stroke="#94a3b8" stroke-width="2" opacity="0.4">
-              <line x1="260" y1="90" x2="220" y2="210"/><line x1="420" y1="120" x2="380" y2="260"/>
-              <line x1="650" y1="100" x2="610" y2="240"/><line x1="880" y1="130" x2="840" y2="280"/>
-              <line x1="1020" y1="110" x2="980" y2="230"/>
-            </g>
-            <circle cx="340" cy="110" r="36" fill="#fbbf24" opacity="0.22"/>
-            <circle cx="940" cy="110" r="36" fill="#fbbf24" opacity="0.22"/>
-            <rect x="0" y="500" width="1280" height="220" fill="#2e1d16"/>
-            <line x1="0" y1="500" x2="1280" y2="500" stroke="#5d4037" stroke-width="6"/>
-          </svg>
-        `)
-      }
-    ];
-
-    function makeCharSvg(hairColor, outfitColor, accentColor, mood = 'normal') {
-      let eyes = `
-        <ellipse cx="145" cy="182" rx="10" ry="12" fill="#1f2937"/>
-        <ellipse cx="215" cy="182" rx="10" ry="12" fill="#1f2937"/>
-        <circle cx="148" cy="177" r="3.5" fill="#fff"/>
-        <circle cx="218" cy="177" r="3.5" fill="#fff"/>
-      `;
-      let mouth = `<path d="M168 218 Q180 226 192 218" stroke="#9f1239" stroke-width="4" fill="none" stroke-linecap="round"/>`;
-      let extra = '';
-
-      if (mood === 'flustered') {
-        eyes = `
-          <circle cx="145" cy="182" r="11" fill="#fff" stroke="#1f2937" stroke-width="3"/>
-          <circle cx="215" cy="182" r="11" fill="#fff" stroke="#1f2937" stroke-width="3"/>
-          <circle cx="145" cy="182" r="4" fill="#1f2937"/>
-          <circle cx="215" cy="182" r="4" fill="#1f2937"/>
-        `;
-        mouth = `<path d="M168 222 Q174 214 180 222 T192 222" stroke="#9f1239" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
-        extra = `
-          <ellipse cx="132" cy="202" rx="14" ry="7" fill="#fb7185" opacity="0.55"/>
-          <ellipse cx="228" cy="202" rx="14" ry="7" fill="#fb7185" opacity="0.55"/>
-          <path d="M250 128 Q262 146 250 156 Q238 146 250 128 Z" fill="#38bdf8"/>
-        `;
-      } else if (mood === 'smile') {
-        eyes = `
-          <path d="M132 184 Q145 168 158 184" stroke="#1f2937" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-          <path d="M202 184 Q215 168 228 184" stroke="#1f2937" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-        `;
-        mouth = `<path d="M162 214 Q180 236 198 214 Z" fill="#f43f5e" stroke="#9f1239" stroke-width="2.5"/>`;
-        extra = `
-          <ellipse cx="132" cy="200" rx="12" ry="6" fill="#fda4af" opacity="0.45"/>
-          <ellipse cx="228" cy="200" rx="12" ry="6" fill="#fda4af" opacity="0.45"/>
-        `;
-      }
-
-      return svgToDataUri(`
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 560">
-          <!-- 뒷머리 -->
-          <path d="M88 160 Q82 320 105 420 L255 420 Q278 320 272 160 Q268 70 180 65 Q92 70 88 160 Z" fill="${hairColor}"/>
-          <!-- 몸통/의상 -->
-          <path d="M85 560 L108 320 Q180 295 252 320 L275 560 Z" fill="${outfitColor}"/>
-          <polygon points="150,312 180,382 210,312" fill="#ffffff"/>
-          <polygon points="172,340 188,340 194,415 180,432 166,415" fill="${accentColor}"/>
-          <!-- 목 & 얼굴 -->
-          <rect x="164" y="252" width="32" height="58" rx="12" fill="#fde4d2"/>
-          <ellipse cx="180" cy="186" rx="68" ry="76" fill="#ffedd5"/>
-          <!-- 앞머리 -->
-          <path d="M108 165 Q122 92 180 90 Q238 92 252 165 Q232 135 210 154 Q188 122 162 156 Q135 132 108 165 Z" fill="${hairColor}"/>
-          ${eyes}
-          ${mouth}
-          ${extra}
-        </svg>
-      `);
-    }
-
-    const BUILTIN_CHARACTERS = [
-      {
-        id: 'char-yuna',
-        name: '유나',
-        color: '#f43f5e',
-        activeExpressionId: 'expr-normal',
-        expressions: [
-          { id: 'expr-normal', name: '기본', url: makeCharSvg('#9f1239', '#1e293b', '#f43f5e', 'normal'), effect: '' },
-          { id: 'expr-flustered', name: '당황', url: makeCharSvg('#9f1239', '#1e293b', '#f43f5e', 'flustered'), effect: 'shake' },
-          { id: 'expr-smile', name: '웃음', url: makeCharSvg('#9f1239', '#1e293b', '#f43f5e', 'smile'), effect: 'jump' }
-        ]
-      },
-      {
-        id: 'char-haru',
-        name: '하루',
-        color: '#6366f1',
-        activeExpressionId: 'expr-normal',
-        expressions: [
-          { id: 'expr-normal', name: '기본', url: makeCharSvg('#312e81', '#0f172a', '#6366f1', 'normal'), effect: '' },
-          { id: 'expr-flustered', name: '당황', url: makeCharSvg('#312e81', '#0f172a', '#6366f1', 'flustered'), effect: 'shake' },
-          { id: 'expr-smile', name: '웃음', url: makeCharSvg('#312e81', '#0f172a', '#6366f1', 'smile'), effect: 'jump' }
-        ]
-      },
-      {
-        id: 'char-seoyeon',
-        name: '서연',
-        color: '#10b981',
-        activeExpressionId: 'expr-normal',
-        expressions: [
-          { id: 'expr-normal', name: '기본', url: makeCharSvg('#065f46', '#18181b', '#10b981', 'normal'), effect: '' },
-          { id: 'expr-flustered', name: '당황', url: makeCharSvg('#065f46', '#18181b', '#10b981', 'flustered'), effect: 'shake' },
-          { id: 'expr-smile', name: '웃음', url: makeCharSvg('#065f46', '#18181b', '#10b981', 'smile'), effect: 'jump' }
-        ]
-      }
-    ];
-
-    const BUILTIN_CGS = [
-      {
-        id: 'cg-sunset-promise',
-        name: '노을 아래의 약속',
-        url: svgToDataUri(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
-            <defs>
-              <linearGradient id="cg1" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#4c1d95"/>
-                <stop offset="50%" stop-color="#db2777"/>
-                <stop offset="100%" stop-color="#f59e0b"/>
-              </linearGradient>
-            </defs>
-            <rect width="1280" height="720" fill="url(#cg1)"/>
-            <circle cx="640" cy="410" r="190" fill="#fef08a" opacity="0.45"/>
-            <circle cx="640" cy="410" r="120" fill="#fffbeb" opacity="0.82"/>
-            <text x="640" y="610" text-anchor="middle" fill="#ffffff" font-size="38" font-weight="700" font-family="sans-serif" opacity="0.92">EVENT CG · 노을 아래의 약속</text>
-          </svg>
-        `)
-      },
-      {
-        id: 'cg-starry-confession',
-        name: '별빛 고백 씬',
-        url: svgToDataUri(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
-            <defs>
-              <linearGradient id="cg2" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#020617"/>
-                <stop offset="60%" stop-color="#1e1b4b"/>
-                <stop offset="100%" stop-color="#4338ca"/>
-              </linearGradient>
-            </defs>
-            <rect width="1280" height="720" fill="url(#cg2)"/>
-            <g fill="#e0e7ff" opacity="0.85">
-              <circle cx="200" cy="140" r="3"/><circle cx="380" cy="95" r="2"/><circle cx="640" cy="120" r="4"/>
-              <circle cx="880" cy="160" r="2.5"/><circle cx="1060" cy="100" r="3.5"/><circle cx="520" cy="240" r="2"/>
-            </g>
-            <line x1="980" y1="80" x2="720" y2="260" stroke="#ffffff" stroke-width="3" opacity="0.8"/>
-            <text x="640" y="610" text-anchor="middle" fill="#e0e7ff" font-size="38" font-weight="700" font-family="sans-serif">EVENT CG · 별빛 고백 씬</text>
-          </svg>
-        `)
-      }
-    ];
-
     const CHAR_EFFECT_OPTIONS = [
       { value: '', label: '기본 효과 따름' },
       { value: 'none', label: '없음 (즉시)' },
@@ -1144,28 +911,21 @@
 
     function createDefaultGameState() {
       return {
-        backgrounds: JSON.parse(JSON.stringify(BUILTIN_BACKGROUNDS)),
-        currentBgId: BUILTIN_BACKGROUNDS[0].id,
-        characters: JSON.parse(JSON.stringify(BUILTIN_CHARACTERS)),
-        stageCharIds: [BUILTIN_CHARACTERS[0].id, BUILTIN_CHARACTERS[1].id],
-        speakerId: BUILTIN_CHARACTERS[0].id,
-        dialogueText: '미연시 라이브 스튜디오에 오신 것을 환영합니다! 아래 입력창에 대사를 입력해 실시간으로 송출해 보세요.',
-        dialogueSeq: 1,
+        backgrounds: [],
+        currentBgId: null,
+        characters: [],
+        stageCharIds: [],
+        speakerId: null,
+        dialogueText: '',
+        dialogueSeq: 0,
         dialogueVisible: true,
         centerImage: null,
-        cgs: JSON.parse(JSON.stringify(BUILTIN_CGS)),
+        cgs: [],
         activeCgId: null,
         globalCharEffect: 'fade',
         charFxTrigger: {}, // { [charId]: { effect: 'shake', seq: 123 } }
         screenFx: { type: null, seq: 0 },
-        backlog: [
-          {
-            speakerName: '유나',
-            speakerColor: '#f43f5e',
-            text: '미연시 라이브 스튜디오에 오신 것을 환영합니다! 아래 입력창에 대사를 입력해 실시간으로 송출해 보세요.',
-            time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
-          }
-        ]
+        backlog: []
       };
     }
 
@@ -1795,10 +1555,12 @@
       const speakerBadge = document.getElementById('vn-speaker-badge');
       const dialogueTextEl = document.getElementById('vn-dialogue-text');
 
-      // 1) 배경 렌더링
-      const activeBg = (state.backgrounds || []).find(b => b.id === state.currentBgId) || (state.backgrounds || [])[0];
-      if (bgLayer && activeBg) {
-        bgLayer.style.backgroundImage = `url("${activeBg.url}")`;
+      // 1) 배경 렌더링 (선택된 배경이 없으면 검은 화면 유지)
+      const activeBg = state.currentBgId
+        ? (state.backgrounds || []).find(b => b.id === state.currentBgId)
+        : null;
+      if (bgLayer) {
+        bgLayer.style.backgroundImage = activeBg ? `url("${activeBg.url}")` : 'none';
       }
 
       // 2) 이벤트 CG 레이어 (CG 활성화 시 캐릭터와 중앙 이미지를 완전히 가리고 숨김)
@@ -2102,7 +1864,18 @@
       const listEl = document.getElementById('character-list');
       if (!listEl) return;
 
-      listEl.innerHTML = (state.characters || []).map(char => {
+      const chars = state.characters || [];
+      if (chars.length === 0) {
+        listEl.innerHTML = `
+          <div class="py-8 px-4 text-center rounded-xl bg-zinc-950/60 border border-dashed border-zinc-800 space-y-1">
+            <p class="text-xs font-semibold text-zinc-400">등록된 등장인물이 없습니다</p>
+            <p class="text-[11px] text-zinc-500">아래 폼에서 원하는 캐릭터 이미지를 추가해 보세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = chars.map(char => {
         const onStage = (state.stageCharIds || []).includes(char.id);
         const isSpeaking = state.speakerId === char.id;
         const isExpanded = expandedCharExprId === char.id;
@@ -2191,6 +1964,7 @@
                     ? 'bg-indigo-500/25 text-indigo-300 border border-indigo-500/40'
                     : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700'
                 }">표정</button>
+                <button data-delete-char="${escapeHtml(char.id)}" title="캐릭터 삭제" class="btn-delete-char px-2 py-1 rounded-lg bg-zinc-800 hover:bg-rose-600 text-[11px] font-semibold text-zinc-400 hover:text-white border border-zinc-700 hover:border-rose-500 transition">삭제</button>
               </div>
             </div>
             ${exprManagerHtml}
@@ -2199,6 +1973,25 @@
       }).join('');
 
       // 이벤트 바인딩
+      listEl.querySelectorAll('.btn-delete-char').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.getAttribute('data-delete-char');
+          const target = state.characters.find(c => c.id === cid);
+          state.characters = state.characters.filter(c => c.id !== cid);
+          state.stageCharIds = state.stageCharIds.filter(id => id !== cid);
+          if (state.speakerId === cid) state.speakerId = null;
+          if (expandedCharExprId === cid) expandedCharExprId = null;
+          if (state.charFxTrigger && state.charFxTrigger[cid]) {
+            delete state.charFxTrigger[cid];
+          }
+          renderQuickSpeakerBar();
+          renderQuickExpressionBar();
+          renderCharacterList();
+          broadcastState();
+          if (target) showToast(`[${target.name}] 캐릭터가 삭제되었습니다.`, 'info');
+        });
+      });
+
       listEl.querySelectorAll('.btn-toggle-stage').forEach(btn => {
         btn.addEventListener('click', () => {
           const cid = btn.getAttribute('data-toggle-stage');
@@ -2339,26 +2132,53 @@
       const grid = document.getElementById('background-grid');
       if (!grid) return;
 
-      grid.innerHTML = (state.backgrounds || []).map(bg => {
+      const bgs = state.backgrounds || [];
+      if (bgs.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-2 py-8 px-4 text-center rounded-xl bg-zinc-950/60 border border-dashed border-zinc-800 space-y-1">
+            <p class="text-xs font-semibold text-zinc-400">등록된 배경이 없습니다</p>
+            <p class="text-[11px] text-zinc-500">아래에서 배경 이미지를 등록해 주세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = bgs.map(bg => {
         const isActive = state.currentBgId === bg.id;
         return `
-          <button data-bg-id="${escapeHtml(bg.id)}" class="bg-card group relative rounded-xl overflow-hidden border-2 text-left transition ${
+          <div data-bg-id="${escapeHtml(bg.id)}" class="bg-card cursor-pointer group relative rounded-xl overflow-hidden border-2 text-left transition ${
             isActive ? 'border-indigo-500 shadow-lg shadow-indigo-500/20' : 'border-zinc-800 hover:border-zinc-600'
           }">
             <div class="aspect-video w-full bg-cover bg-center" style="background-image:url('${escapeHtml(bg.url)}')"></div>
-            <div class="px-2.5 py-1.5 bg-zinc-950/90 flex items-center justify-between">
+            <button data-del-bg="${escapeHtml(bg.id)}" title="배경 삭제" class="btn-del-bg absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/75 hover:bg-rose-600 text-[10px] font-bold text-zinc-200 hover:text-white border border-white/15 transition">삭제</button>
+            <div class="px-2.5 py-1.5 bg-zinc-950/90 flex items-center justify-between gap-1">
               <span class="text-[11px] font-semibold text-zinc-200 truncate">${escapeHtml(bg.name)}</span>
-              ${isActive ? '<span class="text-[10px] font-bold text-indigo-400">사용 중</span>' : ''}
+              ${isActive ? '<span class="text-[10px] font-bold text-indigo-400 shrink-0">사용 중</span>' : ''}
             </div>
-          </button>
+          </div>
         `;
       }).join('');
 
-      grid.querySelectorAll('.bg-card').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.currentBgId = btn.getAttribute('data-bg-id');
+      grid.querySelectorAll('.bg-card').forEach(card => {
+        card.addEventListener('click', () => {
+          state.currentBgId = card.getAttribute('data-bg-id');
           renderBackgroundGrid();
           broadcastState();
+        });
+      });
+
+      grid.querySelectorAll('.btn-del-bg').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const bgId = btn.getAttribute('data-del-bg');
+          const target = state.backgrounds.find(b => b.id === bgId);
+          state.backgrounds = state.backgrounds.filter(b => b.id !== bgId);
+          if (state.currentBgId === bgId) {
+            state.currentBgId = null;
+          }
+          renderBackgroundGrid();
+          broadcastState();
+          if (target) showToast(`[${target.name}] 배경이 삭제되었습니다.`, 'info');
         });
       });
     }
@@ -2367,24 +2187,36 @@
       const grid = document.getElementById('cg-grid');
       if (!grid) return;
 
-      grid.innerHTML = (state.cgs || []).map(cg => {
+      const cgs = state.cgs || [];
+      if (cgs.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-2 py-8 px-4 text-center rounded-xl bg-zinc-950/60 border border-dashed border-zinc-800 space-y-1">
+            <p class="text-xs font-semibold text-zinc-400">등록된 이벤트 CG가 없습니다</p>
+            <p class="text-[11px] text-zinc-500">아래에서 CG 이미지를 등록해 주세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = cgs.map(cg => {
         const isActive = state.activeCgId === cg.id;
         return `
-          <button data-cg-id="${escapeHtml(cg.id)}" class="cg-card group relative rounded-xl overflow-hidden border-2 text-left transition ${
+          <div data-cg-id="${escapeHtml(cg.id)}" class="cg-card cursor-pointer group relative rounded-xl overflow-hidden border-2 text-left transition ${
             isActive ? 'border-rose-500 shadow-lg shadow-rose-500/25' : 'border-zinc-800 hover:border-zinc-600'
           }">
             <div class="aspect-video w-full bg-cover bg-center" style="background-image:url('${escapeHtml(cg.url)}')"></div>
-            <div class="px-2.5 py-1.5 bg-zinc-950/90 flex items-center justify-between">
+            <button data-del-cg="${escapeHtml(cg.id)}" title="CG 삭제" class="btn-del-cg absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/75 hover:bg-rose-600 text-[10px] font-bold text-zinc-200 hover:text-white border border-white/15 transition">삭제</button>
+            <div class="px-2.5 py-1.5 bg-zinc-950/90 flex items-center justify-between gap-1">
               <span class="text-[11px] font-semibold text-zinc-200 truncate">${escapeHtml(cg.name)}</span>
-              ${isActive ? '<span class="text-[10px] font-bold text-rose-400">실행 중</span>' : ''}
+              ${isActive ? '<span class="text-[10px] font-bold text-rose-400 shrink-0">실행 중</span>' : ''}
             </div>
-          </button>
+          </div>
         `;
       }).join('');
 
-      grid.querySelectorAll('.cg-card').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const cgId = btn.getAttribute('data-cg-id');
+      grid.querySelectorAll('.cg-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const cgId = card.getAttribute('data-cg-id');
           state.activeCgId = cgId;
           // CG 실행 시 대화창 잠시 숨기고 중앙 이미지도 치움
           state.dialogueVisible = false;
@@ -2392,6 +2224,22 @@
           renderCgGrid();
           broadcastState();
           showToast('이벤트 CG를 실행했습니다. [대사창 보이기]로 대화를 이어갈 수 있습니다.', 'info');
+        });
+      });
+
+      grid.querySelectorAll('.btn-del-cg').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const cgId = btn.getAttribute('data-del-cg');
+          const target = state.cgs.find(c => c.id === cgId);
+          state.cgs = state.cgs.filter(c => c.id !== cgId);
+          if (state.activeCgId === cgId) {
+            state.activeCgId = null;
+            state.dialogueVisible = true;
+          }
+          renderCgGrid();
+          broadcastState();
+          if (target) showToast(`[${target.name}] CG가 삭제되었습니다.`, 'info');
         });
       });
     }
