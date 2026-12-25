@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>미연시 라이브 스튜디오 | VN Live Studio</title>
+  <!-- 브라우저 탭 파비콘 (VN 그라데이션 로고) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%23f43f5e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='53%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Inter, Arial, sans-serif' font-weight='900' font-size='28'%3EVN%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -331,6 +333,170 @@
     </div>
   </div>
 
+  <!-- 새 방 만들기 모달 -->
+  <div id="create-room-modal" class="fixed inset-0 z-[92] bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700/80 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+          <h3 class="font-bold text-base text-zinc-100">새 미연시 방 만들기</h3>
+        </div>
+        <button id="close-create-room-btn" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 transition">닫기</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="space-y-1.5">
+          <label class="text-xs font-semibold text-zinc-300">방 제목</label>
+          <input type="text" id="create-room-title" placeholder="예: 노을 진 교실 실시간 RP방" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-zinc-100 outline-none focus:border-indigo-500" />
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-xs font-semibold text-zinc-300">방 설명 (선택)</label>
+          <input type="text" id="create-room-desc" placeholder="예: 누구나 플레이어로 관전 가능합니다" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-zinc-100 outline-none focus:border-indigo-500" />
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-xs font-semibold text-rose-300">마스터 비밀번호 (필수)</label>
+          <input type="password" id="create-room-password" placeholder="마스터로 입장할 때 필요한 비밀번호" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-rose-500/40 text-sm text-zinc-100 outline-none focus:border-rose-500" />
+          <p class="text-[11px] text-zinc-500">플레이어는 비밀번호 없이 입장할 수 있으며, 이 비밀번호를 아는 사람만 마스터로 조작할 수 있습니다.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="cancel-create-room-btn" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-300 transition">취소</button>
+          <button id="confirm-create-room-btn" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow-lg shadow-indigo-600/25 transition">방 생성 & 마스터 입장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 마스터 비밀번호 확인 모달 -->
+  <div id="master-pw-modal" class="fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700/80 rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
+        <h3 class="font-bold text-sm text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+          마스터 인증
+        </h3>
+        <button id="close-master-pw-btn" class="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-300 transition">닫기</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p id="master-pw-room-label" class="text-xs text-zinc-400">선택한 방에 마스터로 입장하려면 비밀번호를 입력하세요.</p>
+        <input type="password" id="master-pw-input" placeholder="마스터 비밀번호 입력..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-zinc-100 outline-none focus:border-rose-500" />
+        <p id="master-pw-error" class="text-xs text-rose-400 hidden">비밀번호가 일치하지 않습니다.</p>
+        <div class="flex justify-end gap-2">
+          <button id="cancel-master-pw-btn" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 transition">취소</button>
+          <button id="submit-master-pw-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition">마스터로 입장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 로그인 화면 ==================== -->
+  <div id="login-view-root" class="min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-950/40 via-zinc-950 to-zinc-950">
+    <div class="w-full max-w-md bg-zinc-900/90 backdrop-blur-xl border border-zinc-800 rounded-3xl p-7 shadow-2xl space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-rose-500 flex items-center justify-center shadow-xl shadow-indigo-500/25 font-black text-xl text-white">
+          VN
+        </div>
+        <h1 class="text-xl font-black text-white tracking-tight">미연시 라이브 스튜디오</h1>
+        <p class="text-xs text-zinc-400">로그인하고 실시간 비주얼 노벨 방을 만들거나 참여하세요</p>
+      </div>
+
+      <!-- 로그인 / 회원가입 전환 탭 -->
+      <div class="grid grid-cols-2 p-1 rounded-xl bg-zinc-950 border border-zinc-800">
+        <button id="auth-tab-login" class="py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition">로그인</button>
+        <button id="auth-tab-signup" class="py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-zinc-200 transition">회원가입</button>
+      </div>
+
+      <form id="auth-form" class="space-y-3.5">
+        <div class="space-y-1">
+          <label class="text-xs font-semibold text-zinc-300">아이디</label>
+          <input type="text" id="auth-username" required autocomplete="username" placeholder="아이디를 입력하세요" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-zinc-100 outline-none focus:border-indigo-500" />
+        </div>
+        <div id="auth-nickname-group" class="space-y-1 hidden">
+          <label class="text-xs font-semibold text-zinc-300">닉네임</label>
+          <input type="text" id="auth-nickname" placeholder="로비에 표시될 이름" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-zinc-100 outline-none focus:border-indigo-500" />
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-semibold text-zinc-300">비밀번호</label>
+          <input type="password" id="auth-password" required autocomplete="current-password" placeholder="비밀번호를 입력하세요" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-sm text-zinc-100 outline-none focus:border-indigo-500" />
+        </div>
+        <p id="auth-error-msg" class="text-xs text-rose-400 hidden"></p>
+        <button type="submit" id="auth-submit-btn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/25 transition">
+          로그인하기
+        </button>
+      </form>
+
+      <div class="relative flex items-center justify-center">
+        <div class="border-t border-zinc-800 w-full"></div>
+        <span class="bg-zinc-900 px-3 text-[11px] text-zinc-500 whitespace-nowrap">또는</span>
+        <div class="border-t border-zinc-800 w-full"></div>
+      </div>
+
+      <button id="btn-guest-login" class="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold border border-zinc-700 transition">
+        게스트로 빠르게 시작하기
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 메인 화면 (방 로비) ==================== -->
+  <div id="lobby-view-root" class="min-h-screen hidden flex-col bg-zinc-950">
+    <!-- 로비 상단 헤더 -->
+    <header class="sticky top-0 z-30 bg-zinc-900/90 backdrop-blur-md border-b border-zinc-800 px-4 py-3">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-rose-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 font-black text-sm text-white">
+            VN
+          </div>
+          <div>
+            <h1 class="font-bold text-base text-white leading-tight">미연시 라이브 스튜디오</h1>
+            <p class="text-[11px] text-zinc-400">메인 로비 · 방을 생성하거나 원하는 방에 입장하세요</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <div class="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <div class="text-left">
+              <div id="lobby-user-name" class="text-xs font-bold text-zinc-100 leading-none">사용자</div>
+              <div id="lobby-user-id" class="text-[10px] text-zinc-500 font-mono mt-0.5">UID: -</div>
+            </div>
+          </div>
+          <button id="btn-open-create-room" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/25 transition">
+            + 새 방 만들기
+          </button>
+          <button id="btn-logout" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold border border-zinc-700 transition">
+            로그아웃
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 로비 메인 콘텐츠 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 space-y-6">
+      <!-- 상단 배너 & 방 검색 -->
+      <div class="bg-gradient-to-r from-indigo-950/60 via-zinc-900 to-rose-950/40 border border-zinc-800 rounded-2xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <h2 class="text-lg font-extrabold text-white">실시간 미연시 스테이지 로비</h2>
+          <p class="text-xs text-zinc-300">플레이어로 입장해 감상하거나, 마스터 비밀번호를 입력해 직접 대사·캐릭터·CG를 연출해 보세요.</p>
+        </div>
+        <div class="flex items-center gap-2 w-full md:w-auto">
+          <input type="text" id="lobby-search-input" placeholder="방 제목 또는 방 코드 검색..." class="flex-1 md:w-64 px-3.5 py-2 rounded-xl bg-zinc-950/90 border border-zinc-700 text-xs text-zinc-100 outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+
+      <!-- 방 목록 헤더 -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-bold text-zinc-200">열려 있는 방 목록</h3>
+          <span id="lobby-room-count" class="px-2 py-0.5 rounded-full bg-zinc-800 text-[11px] font-semibold text-zinc-300">0</span>
+        </div>
+        <span id="lobby-sync-mode-badge" class="text-[11px] text-zinc-500">실시간 동기화 준비 중...</span>
+      </div>
+
+      <!-- 방 카드 그리드 -->
+      <div id="lobby-room-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- 동적 렌더링 -->
+      </div>
+    </main>
+  </div>
+
   <!-- ==================== 플레이어 모드 전용 레이아웃 ==================== -->
   <div id="player-mode-root" class="player-fullscreen-wrapper hidden">
     <div id="player-stage-mount" class="w-full h-full flex items-center justify-center"></div>
@@ -339,24 +505,33 @@
       <button id="player-open-backlog" class="px-3 py-1.5 rounded-lg bg-zinc-900/80 hover:bg-zinc-800 border border-white/15 text-xs text-zinc-200 backdrop-blur">
         대사 기록
       </button>
-      <button id="exit-player-mode-btn" class="px-3 py-1.5 rounded-lg bg-indigo-600/85 hover:bg-indigo-500 border border-white/15 text-xs text-white font-medium backdrop-blur">
-        조작자 모드로 전환
+      <button id="player-back-lobby-btn" class="px-3 py-1.5 rounded-lg bg-zinc-900/80 hover:bg-zinc-800 border border-white/15 text-xs text-zinc-200 backdrop-blur">
+        로비로 나가기
+      </button>
+      <button id="exit-player-mode-btn" class="px-3 py-1.5 rounded-lg bg-rose-600/85 hover:bg-rose-500 border border-white/15 text-xs text-white font-medium backdrop-blur">
+        마스터로 전환
       </button>
     </div>
   </div>
 
-  <!-- ==================== 조작자 모드 레이아웃 ==================== -->
-  <div id="operator-mode-root" class="flex flex-col min-h-screen">
+  <!-- ==================== 조작자(마스터) 모드 레이아웃 ==================== -->
+  <div id="operator-mode-root" class="hidden flex-col min-h-screen">
     <!-- 상단 헤더 -->
     <header class="sticky top-0 z-30 bg-zinc-900/90 backdrop-blur-md border-b border-zinc-800 px-4 py-2.5">
       <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
+          <button id="btn-operator-back-lobby" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold border border-zinc-700 transition">
+            ← 로비
+          </button>
           <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-rose-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 font-black text-sm">
             VN
           </div>
           <div>
-            <h1 class="font-bold text-sm sm:text-base tracking-tight text-white leading-tight">미연시 라이브 스튜디오</h1>
-            <p class="text-[11px] text-zinc-400">실시간 비주얼 노벨 송출 & 조작자 콘솔</p>
+            <div class="flex items-center gap-2">
+              <h1 id="operator-room-title" class="font-bold text-sm sm:text-base tracking-tight text-white leading-tight">미연시 라이브 스튜디오</h1>
+              <span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-bold">MASTER</span>
+            </div>
+            <p class="text-[11px] text-zinc-400">실시간 비주얼 노벨 송출 & 마스터 콘솔 · <span id="operator-room-code" class="font-mono text-zinc-300"></span></p>
           </div>
           <span id="sync-status-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-800 text-zinc-400 border border-zinc-700/70">
             <span id="sync-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
@@ -367,6 +542,9 @@
         <div class="flex items-center gap-2 flex-wrap">
           <button id="btn-open-backlog" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium border border-zinc-700 transition">
             대사 기록
+          </button>
+          <button id="btn-copy-invite-link" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 text-xs font-semibold border border-emerald-500/40 transition flex items-center gap-1.5">
+            <span>플레이어 초대 링크 복사</span>
           </button>
           <button id="btn-switch-player-inline" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium border border-zinc-700 transition">
             현재 창에서 플레이어 보기
@@ -653,198 +831,308 @@
     </div>
   </template>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
     /**
      * =========================================================================
      * 미연시 라이브 스튜디오 (VN Live Studio)
-     * - BroadcastChannel('vn_live_studio') 기반 조작자/플레이어 실시간 동기화
-     * - 등장인물 자동 배치 & 발화자 강조(비화자 어두워짐/뒤로 물러남)
-     * - 중앙 이미지 삽입 (파일/URL/Ctrl+V 붙여넣기) & 이벤트 CG 프리셋
+     * - 로그인 / 메인 로비 / 비밀번호 기반 방 생성 & 마스터·플레이어 분리 입장
+     * - Firebase 온라인 멀티 실시간 동기화 + BroadcastChannel 로컬 동기화
+     * - 업로드 이미지 자동 리사이징·WebP 압축 (Firestore 1MB 한도 최적화)
      * =========================================================================
      */
 
-    // SVG 문자열을 Data URL로 안전하게 변환하는 헬퍼
-    function svgToDataUrl(svg) {
-      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.trim());
-    }
+    // =========================================================================
+    // [여기에 새 Firebase 프로젝트의 설정값을 붙여넣으면 배포 시 자동 연결됩니다]
+    // 예: const CUSTOM_FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", projectId: "...", ... };
+    // =========================================================================
+    const CUSTOM_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCGphenljj60h4RrBgTIPgrlZLxPuu8UmM",
+      authDomain: "vn-live-studio.firebaseapp.com",
+      projectId: "vn-live-studio",
+      storageBucket: "vn-live-studio.firebasestorage.app",
+      messagingSenderId: "248804456456",
+      appId: "1:248804456456:web:eb54c4b7e90f962d65f9bd",
+      measurementId: "G-J3G6E8E14D"
+    };
 
     // -------------------------------------------------------------------------
-    // 1. 기본 내장 SVG 에셋 (배경 4종, 캐릭터 3종, 이벤트 CG 2종)
+    // 0. Firebase 초기화 및 전역 상태 변수
     // -------------------------------------------------------------------------
+    const APP_ARTIFACT_ID = 'vn-live-studio-app';
+    const LOCAL_ACCOUNTS_KEY = 'vn_live_studio_accounts_v1';
+    const LOCAL_SESSION_KEY = 'vn_live_studio_session_v1';
+    const LOCAL_ROOMS_KEY = 'vn_live_studio_rooms_v1';
+    const LOCAL_CUSTOM_FB_KEY = 'vn_live_studio_custom_fb_v1';
+
+    let auth = null;
+    let db = null;
+    let firebaseUser = null;
+    let cloudEnabled = false;
+    let firebaseAppCounter = 0;
+
+    let currentUser = null;
+    let currentView = 'login'; // 'login' | 'lobby' | 'operator' | 'player'
+    let currentRoomId = null;
+    let currentRoomMeta = null;
+    let roomsList = [];
+    let unsubRooms = null;
+    let unsubCurrentRoom = null;
+    let broadcastChannel = null;
+
+    let pendingMasterRoom = null;
+    let expandedCharExprId = null;
+    let pendingCharFileUrl = '';
+    let pendingBgFileUrl = '';
+    let pendingCgFileUrl = '';
+
+    let typewriterTimer = null;
+    let lastRenderedDialogueKey = '';
+    let lastPlayedFxId = 0;
+    let lastPlayedCharFxMap = {};
+    let cloudSyncDebounceTimer = null;
+
+    // -------------------------------------------------------------------------
+    // 1. 내장 기본 자산 (SVG 데이터 URI — 외부 이미지 깨짐 방지)
+    // -------------------------------------------------------------------------
+    function svgToDataUri(svgStr) {
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr.trim());
+    }
+
     const BUILTIN_BACKGROUNDS = [
       {
-        id: 'bg-sunset-class',
+        id: 'bg-classroom-sunset',
         name: '노을 진 교실',
-        url: svgToDataUrl(`
+        url: svgToDataUri(`
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
             <defs>
-              <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#2e1065"/>
-                <stop offset="45%" stop-color="#be185d"/>
-                <stop offset="80%" stop-color="#f97316"/>
-                <stop offset="100%" stop-color="#fde047"/>
+              <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#311b47"/>
+                <stop offset="50%" stop-color="#b84a62"/>
+                <stop offset="100%" stop-color="#f6a05b"/>
               </linearGradient>
-              <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#451a03"/>
-                <stop offset="100%" stop-color="#1c0a00"/>
+              <linearGradient id="floor1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#3a232b"/>
+                <stop offset="100%" stop-color="#1b1117"/>
               </linearGradient>
             </defs>
-            <rect width="1280" height="720" fill="url(#sky)"/>
-            <circle cx="960" cy="360" r="110" fill="#fef08a" opacity="0.85"/>
-            <rect x="0" y="510" width="1280" height="210" fill="url(#floor)"/>
-            <!-- 창문 프레임 -->
-            <rect x="0" y="0" width="1280" height="510" fill="#180b14" opacity="0.32"/>
-            <rect x="60" y="50" width="260" height="390" fill="none" stroke="#27131e" stroke-width="18"/>
-            <rect x="360" y="50" width="260" height="390" fill="none" stroke="#27131e" stroke-width="18"/>
-            <rect x="660" y="50" width="260" height="390" fill="none" stroke="#27131e" stroke-width="18"/>
-            <rect x="960" y="50" width="260" height="390" fill="none" stroke="#27131e" stroke-width="18"/>
-            <!-- 빛줄기 -->
-            <polygon points="360,440 620,440 320,720 40,720" fill="#fb923c" opacity="0.18"/>
-            <polygon points="660,440 920,440 620,720 340,720" fill="#fdba74" opacity="0.22"/>
-            <polygon points="960,440 1220,440 920,720 640,720" fill="#fef08a" opacity="0.18"/>
+            <rect width="1280" height="720" fill="#2a1a24"/>
+            <rect x="70" y="60" width="760" height="390" fill="url(#sky1)" rx="6"/>
+            <circle cx="480" cy="340" r="88" fill="#ffd28a" opacity="0.88"/>
+            <rect x="70" y="60" width="760" height="390" fill="none" stroke="#1e1218" stroke-width="18"/>
+            <line x1="320" y1="60" x2="320" y2="450" stroke="#1e1218" stroke-width="14"/>
+            <line x1="575" y1="60" x2="575" y2="450" stroke="#1e1218" stroke-width="14"/>
+            <line x1="70" y1="255" x2="830" y2="255" stroke="#1e1218" stroke-width="10"/>
+            <rect x="910" y="95" width="310" height="270" fill="#1d3a2f" stroke="#5c3a21" stroke-width="14" rx="4"/>
+            <rect x="0" y="490" width="1280" height="230" fill="url(#floor1)"/>
+            <polygon points="70,450 830,450 1120,720 180,720" fill="#f9a861" opacity="0.16"/>
           </svg>
         `)
       },
       {
-        id: 'bg-starry-night',
-        name: '별이 빛나는 밤하늘',
-        url: svgToDataUrl(`
+        id: 'bg-starry-rooftop',
+        name: '별빛 학교 옥상',
+        url: svgToDataUri(`
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
             <defs>
-              <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#020617"/>
-                <stop offset="55%" stop-color="#0f172a"/>
-                <stop offset="100%" stop-color="#1e1b4b"/>
+              <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#070b1e"/>
+                <stop offset="65%" stop-color="#172554"/>
+                <stop offset="100%" stop-color="#312e81"/>
               </linearGradient>
             </defs>
-            <rect width="1280" height="720" fill="url(#night)"/>
-            <circle cx="1020" cy="150" r="55" fill="#fef9c3" opacity="0.95"/>
-            <circle cx="1000" cy="140" r="52" fill="#070d20"/>
-            <!-- 별들 -->
+            <rect width="1280" height="720" fill="url(#nightSky)"/>
+            <circle cx="980" cy="145" r="52" fill="#fef3c7" opacity="0.92"/>
+            <circle cx="1000" cy="132" r="46" fill="#0d1533"/>
             <g fill="#ffffff" opacity="0.85">
-              <circle cx="140" cy="90" r="2.5"/><circle cx="280" cy="160" r="1.8"/><circle cx="420" cy="70" r="3"/>
-              <circle cx="560" cy="190" r="2"/><circle cx="710" cy="110" r="2.5"/><circle cx="840" cy="210" r="1.5"/>
-              <circle cx="210" cy="280" r="2"/><circle cx="350" cy="310" r="1.5"/><circle cx="620" cy="290" r="2.2"/>
-              <circle cx="1150" cy="260" r="2.5"/><circle cx="920" cy="80" r="2"/><circle cx="490" cy="130" r="1.5"/>
+              <circle cx="140" cy="110" r="2.2"/><circle cx="290" cy="70" r="1.8"/><circle cx="430" cy="160" r="2.5"/>
+              <circle cx="620" cy="95" r="2"/><circle cx="780" cy="140" r="1.6"/><circle cx="1140" cy="90" r="2.2"/>
+              <circle cx="210" cy="240" r="1.5"/><circle cx="520" cy="220" r="2"/><circle cx="840" cy="260" r="1.8"/>
             </g>
-            <!-- 유성 -->
-            <line x1="300" y1="80" x2="430" y2="160" stroke="#e0e7ff" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
-            <!-- 언덕 실루엣 -->
-            <path d="M0,560 Q320,470 640,540 T1280,510 L1280,720 L0,720 Z" fill="#090d1f"/>
-            <path d="M0,620 Q420,560 880,620 T1280,590 L1280,720 L0,720 Z" fill="#040610"/>
+            <rect x="0" y="470" width="1280" height="250" fill="#0f172a"/>
+            <g stroke="#334155" stroke-width="4" opacity="0.7">
+              <line x1="0" y1="360" x2="1280" y2="360"/>
+              <line x1="0" y1="415" x2="1280" y2="415"/>
+              <line x1="120" y1="350" x2="120" y2="480"/>
+              <line x1="360" y1="350" x2="360" y2="480"/>
+              <line x1="640" y1="350" x2="640" y2="480"/>
+              <line x1="920" y1="350" x2="920" y2="480"/>
+              <line x1="1160" y1="350" x2="1160" y2="480"/>
+            </g>
           </svg>
         `)
       },
       {
         id: 'bg-rainy-cafe',
         name: '비 오는 카페',
-        url: svgToDataUrl(`
+        url: svgToDataUri(`
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
             <defs>
-              <linearGradient id="cafe" x1="0" y1="0" x2="1" y2="1">
+              <linearGradient id="cafeWall" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#271c19"/>
+                <stop offset="100%" stop-color="#17100e"/>
+              </linearGradient>
+              <linearGradient id="rainWin" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="#1e293b"/>
-                <stop offset="50%" stop-color="#0f172a"/>
-                <stop offset="100%" stop-color="#271c19"/>
+                <stop offset="100%" stop-color="#334155"/>
               </linearGradient>
             </defs>
-            <rect width="1280" height="720" fill="url(#cafe)"/>
-            <!-- 따뜻한 조명 보케 -->
-            <circle cx="260" cy="220" r="95" fill="#f59e0b" opacity="0.18"/>
-            <circle cx="640" cy="180" r="120" fill="#fbbf24" opacity="0.14"/>
-            <circle cx="1010" cy="240" r="90" fill="#f97316" opacity="0.16"/>
-            <circle cx="450" cy="360" r="60" fill="#38bdf8" opacity="0.12"/>
-            <!-- 빗줄기 -->
-            <g stroke="#94a3b8" stroke-width="1.5" opacity="0.35">
-              <line x1="120" y1="40" x2="90" y2="180"/><line x1="340" y1="90" x2="310" y2="230"/>
-              <line x1="580" y1="30" x2="550" y2="170"/><line x1="820" y1="120" x2="790" y2="260"/>
-              <line x1="1080" y1="60" x2="1050" y2="200"/><line x1="220" y1="280" x2="190" y2="420"/>
-              <line x1="720" y1="260" x2="690" y2="400"/><line x1="960" y1="300" x2="930" y2="440"/>
+            <rect width="1280" height="720" fill="url(#cafeWall)"/>
+            <rect x="140" y="70" width="1000" height="390" fill="url(#rainWin)" stroke="#3e2723" stroke-width="18" rx="8"/>
+            <g stroke="#94a3b8" stroke-width="2" opacity="0.4">
+              <line x1="260" y1="90" x2="220" y2="210"/><line x1="420" y1="120" x2="380" y2="260"/>
+              <line x1="650" y1="100" x2="610" y2="240"/><line x1="880" y1="130" x2="840" y2="280"/>
+              <line x1="1020" y1="110" x2="980" y2="230"/>
             </g>
-            <!-- 카페 테이블 -->
-            <rect x="0" y="540" width="1280" height="180" fill="#1c1412"/>
-            <rect x="0" y="540" width="1280" height="8" fill="#451a03" opacity="0.6"/>
+            <circle cx="340" cy="110" r="36" fill="#fbbf24" opacity="0.22"/>
+            <circle cx="940" cy="110" r="36" fill="#fbbf24" opacity="0.22"/>
+            <rect x="0" y="500" width="1280" height="220" fill="#2e1d16"/>
+            <line x1="0" y1="500" x2="1280" y2="500" stroke="#5d4037" stroke-width="6"/>
           </svg>
         `)
       }
     ];
 
-    // 스타일리시한 애니메이션 스타일 기본 스탠딩 캐릭터 SVG 생성기 (표정 지원: normal / flustered / happy)
-    function createAnimeCharacterSvg({ hairColor, hairHighlight, eyeColor, outfitColor, accentColor, hairStyle, mood = 'normal' }) {
-      const backHair = hairStyle === 'long'
-        ? `<path d="M120,170 C90,260 95,430 115,520 L285,520 C305,430 310,260 280,170 Z" fill="${hairColor}"/>`
-        : hairStyle === 'twin'
-        ? `<path d="M115,180 C65,240 60,390 85,490 L135,470 C120,380 130,260 145,200 Z" fill="${hairColor}"/>
-           <path d="M285,180 C335,240 340,390 315,490 L265,470 C280,380 270,260 255,200 Z" fill="${hairColor}"/>`
-        : `<path d="M130,155 C115,210 120,275 135,310 L265,310 C280,275 285,210 270,155 Z" fill="${hairColor}"/>`;
-
-      let eyesSvg = `
-        <ellipse cx="166" cy="202" rx="14" ry="17" fill="#1e1b4b"/>
-        <ellipse cx="166" cy="206" rx="11" ry="12" fill="${eyeColor}"/>
-        <circle cx="161" cy="196" r="4.5" fill="#ffffff"/>
-        <circle cx="171" cy="210" r="2.2" fill="#ffffff" opacity="0.8"/>
-
-        <ellipse cx="234" cy="202" rx="14" ry="17" fill="#1e1b4b"/>
-        <ellipse cx="234" cy="206" rx="11" ry="12" fill="${eyeColor}"/>
-        <circle cx="229" cy="196" r="4.5" fill="#ffffff"/>
-        <circle cx="239" cy="210" r="2.2" fill="#ffffff" opacity="0.8"/>
+    function makeCharSvg(hairColor, outfitColor, accentColor, mood = 'normal') {
+      let eyes = `
+        <ellipse cx="145" cy="182" rx="10" ry="12" fill="#1f2937"/>
+        <ellipse cx="215" cy="182" rx="10" ry="12" fill="#1f2937"/>
+        <circle cx="148" cy="177" r="3.5" fill="#fff"/>
+        <circle cx="218" cy="177" r="3.5" fill="#fff"/>
       `;
-      let mouthSvg = `<path d="M188,244 Q200,254 212,244" fill="none" stroke="#9f5852" stroke-width="3" stroke-linecap="round"/>`;
-      let extraSvg = '';
-      let blushOpacity = '0.45';
+      let mouth = `<path d="M168 218 Q180 226 192 218" stroke="#9f1239" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+      let extra = '';
 
       if (mood === 'flustered') {
-        blushOpacity = '0.82';
-        eyesSvg = `
-          <ellipse cx="166" cy="202" rx="16" ry="18" fill="#ffffff" stroke="#1e1b4b" stroke-width="3"/>
-          <circle cx="166" cy="202" r="5" fill="#1e1b4b"/>
-          <ellipse cx="234" cy="202" rx="16" ry="18" fill="#ffffff" stroke="#1e1b4b" stroke-width="3"/>
-          <circle cx="234" cy="202" r="5" fill="#1e1b4b"/>
+        eyes = `
+          <circle cx="145" cy="182" r="11" fill="#fff" stroke="#1f2937" stroke-width="3"/>
+          <circle cx="215" cy="182" r="11" fill="#fff" stroke="#1f2937" stroke-width="3"/>
+          <circle cx="145" cy="182" r="4" fill="#1f2937"/>
+          <circle cx="215" cy="182" r="4" fill="#1f2937"/>
         `;
-        mouthSvg = `<path d="M184,248 Q192,240 200,248 Q208,256 216,248" fill="none" stroke="#9f5852" stroke-width="3.2" stroke-linecap="round"/>`;
-        extraSvg = `
-          <path d="M262,152 Q272,170 262,182 Q252,170 262,152 Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2"/>
-          <line x1="142" y1="224" x2="152" y2="218" stroke="#f43f5e" stroke-width="2" opacity="0.7"/>
-          <line x1="150" y1="226" x2="160" y2="220" stroke="#f43f5e" stroke-width="2" opacity="0.7"/>
-          <line x1="240" y1="220" x2="250" y2="226" stroke="#f43f5e" stroke-width="2" opacity="0.7"/>
-          <line x1="248" y1="218" x2="258" y2="224" stroke="#f43f5e" stroke-width="2" opacity="0.7"/>
+        mouth = `<path d="M168 222 Q174 214 180 222 T192 222" stroke="#9f1239" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+        extra = `
+          <ellipse cx="132" cy="202" rx="14" ry="7" fill="#fb7185" opacity="0.55"/>
+          <ellipse cx="228" cy="202" rx="14" ry="7" fill="#fb7185" opacity="0.55"/>
+          <path d="M250 128 Q262 146 250 156 Q238 146 250 128 Z" fill="#38bdf8"/>
         `;
-      } else if (mood === 'happy') {
-        blushOpacity = '0.65';
-        eyesSvg = `
-          <path d="M150,204 Q166,188 182,204" fill="none" stroke="#1e1b4b" stroke-width="4.5" stroke-linecap="round"/>
-          <path d="M218,204 Q234,188 250,204" fill="none" stroke="#1e1b4b" stroke-width="4.5" stroke-linecap="round"/>
+      } else if (mood === 'smile') {
+        eyes = `
+          <path d="M132 184 Q145 168 158 184" stroke="#1f2937" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+          <path d="M202 184 Q215 168 228 184" stroke="#1f2937" stroke-width="4.5" fill="none" stroke-linecap="round"/>
         `;
-        mouthSvg = `<path d="M184,240 Q200,264 216,240 Z" fill="#fb7185" stroke="#9f5852" stroke-width="2.5" stroke-linejoin="round"/>`;
+        mouth = `<path d="M162 214 Q180 236 198 214 Z" fill="#f43f5e" stroke="#9f1239" stroke-width="2.5"/>`;
+        extra = `
+          <ellipse cx="132" cy="200" rx="12" ry="6" fill="#fda4af" opacity="0.45"/>
+          <ellipse cx="228" cy="200" rx="12" ry="6" fill="#fda4af" opacity="0.45"/>
+        `;
       }
 
-      return svgToDataUrl(`
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 620">
-          <defs>
-            <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#fff1eb"/>
-              <stop offset="100%" stop-color="#fde2d8"/>
-            </linearGradient>
-          </defs>
-          ${backHair}
-          <rect x="178" y="255" width="44" height="55" rx="16" fill="#f7d5c8"/>
-          <path d="M88,365 C98,315 142,298 200,298 C258,298 302,315 312,365 L335,620 L65,620 Z" fill="${outfitColor}"/>
-          <polygon points="168,298 200,355 232,298" fill="#ffffff"/>
-          <polygon points="188,338 212,338 200,405" fill="${accentColor}"/>
-          <circle cx="200" cy="342" r="9" fill="${accentColor}"/>
-          <path d="M132,165 C132,115 268,115 268,165 C268,232 238,278 200,282 C162,278 132,232 132,165 Z" fill="url(#skin)"/>
-          <ellipse cx="158" cy="222" rx="15" ry="8" fill="#fda4af" opacity="${blushOpacity}"/>
-          <ellipse cx="242" cy="222" rx="15" ry="8" fill="#fda4af" opacity="${blushOpacity}"/>
-          <g>${eyesSvg}</g>
-          ${mouthSvg}
-          <path d="M122,185 C120,105 160,72 200,72 C240,72 280,105 278,185 C262,155 248,142 232,175 C222,140 206,138 196,178 C185,140 165,145 154,175 C142,148 132,160 122,185 Z" fill="${hairColor}"/>
-          <path d="M150,122 Q200,102 250,122" fill="none" stroke="${hairHighlight}" stroke-width="6" stroke-linecap="round" opacity="0.55"/>
-          ${extraSvg}
+      return svgToDataUri(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 560">
+          <!-- 뒷머리 -->
+          <path d="M88 160 Q82 320 105 420 L255 420 Q278 320 272 160 Q268 70 180 65 Q92 70 88 160 Z" fill="${hairColor}"/>
+          <!-- 몸통/의상 -->
+          <path d="M85 560 L108 320 Q180 295 252 320 L275 560 Z" fill="${outfitColor}"/>
+          <polygon points="150,312 180,382 210,312" fill="#ffffff"/>
+          <polygon points="172,340 188,340 194,415 180,432 166,415" fill="${accentColor}"/>
+          <!-- 목 & 얼굴 -->
+          <rect x="164" y="252" width="32" height="58" rx="12" fill="#fde4d2"/>
+          <ellipse cx="180" cy="186" rx="68" ry="76" fill="#ffedd5"/>
+          <!-- 앞머리 -->
+          <path d="M108 165 Q122 92 180 90 Q238 92 252 165 Q232 135 210 154 Q188 122 162 156 Q135 132 108 165 Z" fill="${hairColor}"/>
+          ${eyes}
+          ${mouth}
+          ${extra}
         </svg>
       `);
     }
 
+    const BUILTIN_CHARACTERS = [
+      {
+        id: 'char-yuna',
+        name: '유나',
+        color: '#f43f5e',
+        activeExpressionId: 'expr-normal',
+        expressions: [
+          { id: 'expr-normal', name: '기본', url: makeCharSvg('#9f1239', '#1e293b', '#f43f5e', 'normal'), effect: '' },
+          { id: 'expr-flustered', name: '당황', url: makeCharSvg('#9f1239', '#1e293b', '#f43f5e', 'flustered'), effect: 'shake' },
+          { id: 'expr-smile', name: '웃음', url: makeCharSvg('#9f1239', '#1e293b', '#f43f5e', 'smile'), effect: 'jump' }
+        ]
+      },
+      {
+        id: 'char-haru',
+        name: '하루',
+        color: '#6366f1',
+        activeExpressionId: 'expr-normal',
+        expressions: [
+          { id: 'expr-normal', name: '기본', url: makeCharSvg('#312e81', '#0f172a', '#6366f1', 'normal'), effect: '' },
+          { id: 'expr-flustered', name: '당황', url: makeCharSvg('#312e81', '#0f172a', '#6366f1', 'flustered'), effect: 'shake' },
+          { id: 'expr-smile', name: '웃음', url: makeCharSvg('#312e81', '#0f172a', '#6366f1', 'smile'), effect: 'jump' }
+        ]
+      },
+      {
+        id: 'char-seoyeon',
+        name: '서연',
+        color: '#10b981',
+        activeExpressionId: 'expr-normal',
+        expressions: [
+          { id: 'expr-normal', name: '기본', url: makeCharSvg('#065f46', '#18181b', '#10b981', 'normal'), effect: '' },
+          { id: 'expr-flustered', name: '당황', url: makeCharSvg('#065f46', '#18181b', '#10b981', 'flustered'), effect: 'shake' },
+          { id: 'expr-smile', name: '웃음', url: makeCharSvg('#065f46', '#18181b', '#10b981', 'smile'), effect: 'jump' }
+        ]
+      }
+    ];
+
+    const BUILTIN_CGS = [
+      {
+        id: 'cg-sunset-promise',
+        name: '노을 아래의 약속',
+        url: svgToDataUri(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+            <defs>
+              <linearGradient id="cg1" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#4c1d95"/>
+                <stop offset="50%" stop-color="#db2777"/>
+                <stop offset="100%" stop-color="#f59e0b"/>
+              </linearGradient>
+            </defs>
+            <rect width="1280" height="720" fill="url(#cg1)"/>
+            <circle cx="640" cy="410" r="190" fill="#fef08a" opacity="0.45"/>
+            <circle cx="640" cy="410" r="120" fill="#fffbeb" opacity="0.82"/>
+            <text x="640" y="610" text-anchor="middle" fill="#ffffff" font-size="38" font-weight="700" font-family="sans-serif" opacity="0.92">EVENT CG · 노을 아래의 약속</text>
+          </svg>
+        `)
+      },
+      {
+        id: 'cg-starry-confession',
+        name: '별빛 고백 씬',
+        url: svgToDataUri(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+            <defs>
+              <linearGradient id="cg2" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#020617"/>
+                <stop offset="60%" stop-color="#1e1b4b"/>
+                <stop offset="100%" stop-color="#4338ca"/>
+              </linearGradient>
+            </defs>
+            <rect width="1280" height="720" fill="url(#cg2)"/>
+            <g fill="#e0e7ff" opacity="0.85">
+              <circle cx="200" cy="140" r="3"/><circle cx="380" cy="95" r="2"/><circle cx="640" cy="120" r="4"/>
+              <circle cx="880" cy="160" r="2.5"/><circle cx="1060" cy="100" r="3.5"/><circle cx="520" cy="240" r="2"/>
+            </g>
+            <line x1="980" y1="80" x2="720" y2="260" stroke="#ffffff" stroke-width="3" opacity="0.8"/>
+            <text x="640" y="610" text-anchor="middle" fill="#e0e7ff" font-size="38" font-weight="700" font-family="sans-serif">EVENT CG · 별빛 고백 씬</text>
+          </svg>
+        `)
+      }
+    ];
+
     const CHAR_EFFECT_OPTIONS = [
-      { value: 'default', label: '기본 효과 따름' },
+      { value: '', label: '기본 효과 따름' },
       { value: 'none', label: '없음 (즉시)' },
       { value: 'fade', label: '페이드' },
       { value: 'jump', label: '깜짝 점프' },
@@ -854,459 +1142,847 @@
       { value: 'flash', label: '순간 플래시' }
     ];
 
-    function buildSampleCharacter(id, name, color, styleOpts) {
+    function createDefaultGameState() {
       return {
-        id,
-        name,
-        color,
-        currentExpressionId: `${id}-exp-normal`,
-        expressions: [
-          { id: `${id}-exp-normal`, name: '기본', url: createAnimeCharacterSvg({ ...styleOpts, mood: 'normal' }), effect: 'default' },
-          { id: `${id}-exp-flustered`, name: '당황', url: createAnimeCharacterSvg({ ...styleOpts, mood: 'flustered' }), effect: 'shake' },
-          { id: `${id}-exp-happy`, name: '웃음', url: createAnimeCharacterSvg({ ...styleOpts, mood: 'happy' }), effect: 'jump' }
+        backgrounds: JSON.parse(JSON.stringify(BUILTIN_BACKGROUNDS)),
+        currentBgId: BUILTIN_BACKGROUNDS[0].id,
+        characters: JSON.parse(JSON.stringify(BUILTIN_CHARACTERS)),
+        stageCharIds: [BUILTIN_CHARACTERS[0].id, BUILTIN_CHARACTERS[1].id],
+        speakerId: BUILTIN_CHARACTERS[0].id,
+        dialogueText: '미연시 라이브 스튜디오에 오신 것을 환영합니다! 아래 입력창에 대사를 입력해 실시간으로 송출해 보세요.',
+        dialogueSeq: 1,
+        dialogueVisible: true,
+        centerImage: null,
+        cgs: JSON.parse(JSON.stringify(BUILTIN_CGS)),
+        activeCgId: null,
+        globalCharEffect: 'fade',
+        charFxTrigger: {}, // { [charId]: { effect: 'shake', seq: 123 } }
+        screenFx: { type: null, seq: 0 },
+        backlog: [
+          {
+            speakerName: '유나',
+            speakerColor: '#f43f5e',
+            text: '미연시 라이브 스튜디오에 오신 것을 환영합니다! 아래 입력창에 대사를 입력해 실시간으로 송출해 보세요.',
+            time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+          }
         ]
       };
     }
 
-    const BUILTIN_CHARACTERS = [
-      buildSampleCharacter('char-harin', '하린', '#f43f5e', {
-        hairColor: '#be123c', hairHighlight: '#fda4af', eyeColor: '#f43f5e',
-        outfitColor: '#1e293b', accentColor: '#f43f5e', hairStyle: 'long'
-      }),
-      buildSampleCharacter('char-seojun', '서준', '#6366f1', {
-        hairColor: '#1e1b4b', hairHighlight: '#818cf8', eyeColor: '#6366f1',
-        outfitColor: '#312e81', accentColor: '#38bdf8', hairStyle: 'short'
-      }),
-      buildSampleCharacter('char-yuna', '유나', '#f59e0b', {
-        hairColor: '#b45309', hairHighlight: '#fde68a', eyeColor: '#f59e0b',
-        outfitColor: '#44403c', accentColor: '#fbbf24', hairStyle: 'twin'
-      })
-    ];
-
-    function getCharacterCurrentUrl(char) {
-      if (!char) return '';
-      if (char.expressions && char.expressions.length > 0) {
-        const exp = char.expressions.find(e => e.id === char.currentExpressionId) || char.expressions[0];
-        return exp.url;
-      }
-      return char.url || '';
-    }
-
-    const BUILTIN_CGS = [
-      {
-        id: 'cg-rooftop-confession',
-        name: '옥상에서의 고백',
-        url: svgToDataUrl(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
-            <defs>
-              <linearGradient id="cg1" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#4c1d95"/>
-                <stop offset="50%" stop-color="#db2777"/>
-                <stop offset="100%" stop-color="#fb923c"/>
-              </linearGradient>
-            </defs>
-            <rect width="1280" height="720" fill="url(#cg1)"/>
-            <circle cx="640" cy="310" r="240" fill="#fef08a" opacity="0.25"/>
-            <circle cx="640" cy="310" r="140" fill="#ffffff" opacity="0.22"/>
-            <!-- 벚꽃 잎 -->
-            <g fill="#fbcfe8" opacity="0.85">
-              <ellipse cx="220" cy="180" rx="14" ry="7" transform="rotate(35 220 180)"/>
-              <ellipse cx="410" cy="120" rx="12" ry="6" transform="rotate(-25 410 120)"/>
-              <ellipse cx="890" cy="150" rx="16" ry="8" transform="rotate(40 890 150)"/>
-              <ellipse cx="1050" cy="290" rx="13" ry="6" transform="rotate(-30 1050 290)"/>
-              <ellipse cx="310" cy="410" rx="15" ry="7" transform="rotate(20 310 410)"/>
-            </g>
-            <!-- 두 사람의 실루엣 -->
-            <circle cx="565" cy="320" r="46" fill="#1e1b4b" opacity="0.85"/>
-            <path d="M495,560 C505,400 530,375 565,375 C600,375 625,400 635,560 Z" fill="#1e1b4b" opacity="0.85"/>
-            <circle cx="715" cy="340" r="42" fill="#31102f" opacity="0.88"/>
-            <path d="M650,560 C660,415 685,390 715,390 C745,390 770,415 780,560 Z" fill="#31102f" opacity="0.88"/>
-            <text x="640" y="645" text-anchor="middle" fill="#ffffff" opacity="0.5" font-size="22" font-family="sans-serif" letter-spacing="6">EVENT CG : ROOFTOP CONFESSION</text>
-          </svg>
-        `)
-      },
-      {
-        id: 'cg-rainy-umbrella',
-        name: '비 오는 날의 우산',
-        url: svgToDataUrl(`
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
-            <defs>
-              <linearGradient id="cg2" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#0f172a"/>
-                <stop offset="60%" stop-color="#1e3a8a"/>
-                <stop offset="100%" stop-color="#020617"/>
-              </linearGradient>
-            </defs>
-            <rect width="1280" height="720" fill="url(#cg2)"/>
-            <circle cx="640" cy="280" r="260" fill="#38bdf8" opacity="0.14"/>
-            <!-- 우산 실루엣 -->
-            <path d="M410,330 Q640,140 870,330 Z" fill="#e11d48" opacity="0.9"/>
-            <line x1="640" y1="220" x2="640" y2="540" stroke="#f8fafc" stroke-width="6"/>
-            <!-- 빗방울 -->
-            <g stroke="#bae6fd" stroke-width="2" opacity="0.45">
-              <line x1="180" y1="60" x2="150" y2="240"/><line x1="340" y1="110" x2="310" y2="290"/>
-              <line x1="940" y1="80" x2="910" y2="260"/><line x1="1110" y1="140" x2="1080" y2="320"/>
-            </g>
-            <text x="640" y="645" text-anchor="middle" fill="#bae6fd" opacity="0.55" font-size="22" font-family="sans-serif" letter-spacing="6">EVENT CG : UNDER THE UMBRELLA</text>
-          </svg>
-        `)
-      }
-    ];
+    let state = createDefaultGameState();
 
     // -------------------------------------------------------------------------
-    // 2. 전역 상태 (State) & BroadcastChannel 동기화 설정
-    // -------------------------------------------------------------------------
-    const channel = new BroadcastChannel('vn_live_studio');
-
-    const urlParams = new URLSearchParams(window.location.search);
-    let isPlayerMode = urlParams.get('mode') === 'player' || window.location.hash === '#player';
-
-    let state = {
-      backgrounds: [...BUILTIN_BACKGROUNDS],
-      currentBgId: BUILTIN_BACKGROUNDS[0].id,
-      characters: [...BUILTIN_CHARACTERS],
-      activeCharIds: ['char-harin', 'char-seojun'], // 기본으로 2명 무대 배치
-      speakerId: 'char-harin', // null이면 나레이션
-      dialogue: '안녕! 실시간 미연시 라이브 스튜디오에 온 걸 환영해. 아래 입력창에 대사를 치면 바로 화면에 반영돼!',
-      centerImage: null, // { url: string } 또는 null
-      cgs: [...BUILTIN_CGS],
-      activeCgId: null, // null이면 일반 무대, ID가 있으면 CG 전체화면
-      hideDialogue: false,
-      globalCharEffect: 'fade',
-      backlog: [
-        { speaker: '하린', color: '#f43f5e', text: '안녕! 실시간 미연시 라이브 스튜디오에 온 걸 환영해. 아래 입력창에 대사를 치면 바로 화면에 반영돼!' }
-      ]
-    };
-
-    // 표정 관리 패널이 펼쳐진 캐릭터 ID 추적
-    let expandedCharId = 'char-harin';
-    const pendingExpFiles = {};
-
-    // 임시 파일 업로드 버퍼
-    let pendingCharFileUrl = '';
-    let pendingBgFileUrl = '';
-    let pendingCgFileUrl = '';
-
-    // 타자기 효과 타이머
-    let typewriterTimer = null;
-    let lastRenderedDialogue = '';
-
-    // -------------------------------------------------------------------------
-    // 3. 유틸리티 함수 (토스트, 파일 -> Base64, 상태 브로드캐스트)
+    // 2. 유틸리티 함수 (토스트, 클립보드 복사, 이미지 압축, 표정 URL)
     // -------------------------------------------------------------------------
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
+      if (!container) return;
       const el = document.createElement('div');
-      const colors = {
+      const colorMap = {
         info: 'bg-zinc-900/95 border-zinc-700 text-zinc-100',
         success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
         error: 'bg-rose-950/95 border-rose-500/50 text-rose-200'
       };
-      el.className = `px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur transition-all duration-300 translate-y-[-6px] opacity-0 ${colors[type] || colors.info}`;
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-2xl backdrop-blur transition-all duration-300 ${colorMap[type] || colorMap.info}`;
       el.textContent = message;
       container.appendChild(el);
-      requestAnimationFrame(() => {
-        el.classList.remove('translate-y-[-6px]', 'opacity-0');
-      });
       setTimeout(() => {
-        el.classList.add('opacity-0', 'translate-y-[-6px]');
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
         setTimeout(() => el.remove(), 300);
       }, 2600);
     }
 
-    function readFileAsDataUrl(file) {
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (e) {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function getCharacterCurrentUrl(char) {
+      if (!char) return '';
+      if (Array.isArray(char.expressions) && char.expressions.length > 0) {
+        const found = char.expressions.find(e => e.id === char.activeExpressionId) || char.expressions[0];
+        return found.url || '';
+      }
+      return char.url || '';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /**
+     * Firestore 1MB 문서 제한을 초과하지 않도록 업로드 이미지를 자동 리사이징 & WebP 압축
+     */
+    function compressImageFile(file, maxWidth = 960, maxHeight = 960, quality = 0.8) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error('파일을 읽는 데 실패했습니다.'));
+        reader.onerror = () => reject(new Error('파일을 읽지 못했습니다.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => resolve(reader.result);
+          img.onload = () => {
+            let { width, height } = img;
+            const ratio = Math.min(maxWidth / width, maxHeight / height, 1);
+            width = Math.max(1, Math.round(width * ratio));
+            height = Math.max(1, Math.round(height * ratio));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+
+            let dataUrl = canvas.toDataURL('image/webp', quality);
+            if (!dataUrl || !dataUrl.startsWith('data:image/webp')) {
+              dataUrl = canvas.toDataURL('image/png');
+            }
+            resolve(dataUrl);
+          };
+          img.src = reader.result;
+        };
         reader.readAsDataURL(file);
       });
     }
 
-    function broadcastState() {
-      if (isPlayerMode) return;
+    // -------------------------------------------------------------------------
+    // 3. Firebase 클라우드 연결 & 상태 표시
+    // -------------------------------------------------------------------------
+    function updateCloudStatusIndicators() {
+      const loginStatus = document.getElementById('login-cloud-status');
+      const lobbyBadge = document.getElementById('lobby-sync-mode-badge');
+      const fbDot = document.getElementById('fb-modal-dot');
+
+      if (cloudEnabled) {
+        if (loginStatus) {
+          loginStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Firebase 온라인 멀티 연결됨`;
+        }
+        if (lobbyBadge) {
+          lobbyBadge.textContent = 'Firebase 온라인 실시간 동기화 활성';
+          lobbyBadge.className = 'text-[11px] text-emerald-400 font-semibold';
+        }
+        if (fbDot) fbDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+      } else {
+        if (loginStatus) {
+          loginStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> 로컬 모드 (같은 브라우저 탭 동기화)`;
+        }
+        if (lobbyBadge) {
+          lobbyBadge.textContent = '로컬 모드 (브라우저 내 방 저장)';
+          lobbyBadge.className = 'text-[11px] text-amber-400 font-medium';
+        }
+        if (fbDot) fbDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+      }
+    }
+
+    function getRoomsCollectionRef() {
+      return collection(db, 'artifacts', APP_ARTIFACT_ID, 'public', 'data', 'rooms');
+    }
+
+    function getRoomDocRef(roomId) {
+      return doc(db, 'artifacts', APP_ARTIFACT_ID, 'public', 'data', 'rooms', roomId);
+    }
+
+    async function initCloudBackend(overrideConfig = null) {
       try {
-        channel.postMessage({ type: 'STATE_UPDATE', payload: state });
+        let savedCustom = null;
+        try {
+          const raw = localStorage.getItem(LOCAL_CUSTOM_FB_KEY);
+          if (raw) savedCustom = JSON.parse(raw);
+        } catch (e) {}
+
+        let firebaseConfig = overrideConfig || savedCustom || CUSTOM_FIREBASE_CONFIG;
+        const isCustomProject = Boolean(firebaseConfig);
+
+        if (!firebaseConfig && typeof __firebase_config !== 'undefined' && __firebase_config) {
+          firebaseConfig = typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+        }
+        if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
+          cloudEnabled = false;
+          updateCloudStatusIndicators();
+          return false;
+        }
+
+        const appName = overrideConfig ? `vn-studio-custom-${++firebaseAppCounter}` : undefined;
+        const app = appName ? initializeApp(firebaseConfig, appName) : initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (!isCustomProject && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          firebaseUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          firebaseUser = cred.user;
+        }
+        cloudEnabled = Boolean(firebaseUser && db);
+        updateCloudStatusIndicators();
+        return cloudEnabled;
       } catch (err) {
-        console.error('BroadcastChannel 전송 오류:', err);
+        console.warn('Firebase 연결 실패 (로컬 모드로 전환):', err);
+        cloudEnabled = false;
+        updateCloudStatusIndicators();
+        return false;
       }
     }
 
-    function broadcastEffect(effectName) {
-      triggerStageEffect(effectName);
-      if (!isPlayerMode) {
-        channel.postMessage({ type: 'TRIGGER_EFFECT', effect: effectName });
+    // -------------------------------------------------------------------------
+    // 4. 로그인 / 회원가입 / 세션 관리
+    // -------------------------------------------------------------------------
+    let authMode = 'login'; // 'login' | 'signup'
+
+    function loadLocalAccounts() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_ACCOUNTS_KEY) || '{}');
+      } catch (e) {
+        return {};
       }
     }
 
-    function broadcastCharEffect(charId, effectName) {
-      triggerCharEffect(charId, effectName);
-      if (!isPlayerMode) {
-        channel.postMessage({
-          type: 'TRIGGER_CHAR_EFFECT',
-          charId,
-          effect: effectName,
-          nonce: Date.now()
+    function saveLocalAccounts(accounts) {
+      localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(accounts));
+    }
+
+    function saveSession(user) {
+      currentUser = user;
+      localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(user));
+      const nameEl = document.getElementById('lobby-user-name');
+      const idEl = document.getElementById('lobby-user-id');
+      if (nameEl) nameEl.textContent = user.nickname || user.username;
+      if (idEl) idEl.textContent = `ID: ${user.username}`;
+    }
+
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(LOCAL_SESSION_KEY);
+        if (raw) {
+          const user = JSON.parse(raw);
+          if (user && user.username) {
+            saveSession(user);
+            return user;
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function setView(viewName) {
+      currentView = viewName;
+      const loginRoot = document.getElementById('login-view-root');
+      const lobbyRoot = document.getElementById('lobby-view-root');
+      const opRoot = document.getElementById('operator-mode-root');
+      const plRoot = document.getElementById('player-mode-root');
+
+      loginRoot.classList.add('hidden');
+      lobbyRoot.classList.add('hidden');
+      lobbyRoot.classList.remove('flex');
+      opRoot.classList.add('hidden');
+      opRoot.classList.remove('flex');
+      plRoot.classList.add('hidden');
+
+      if (viewName === 'login') {
+        loginRoot.classList.remove('hidden');
+      } else if (viewName === 'lobby') {
+        lobbyRoot.classList.remove('hidden');
+        lobbyRoot.classList.add('flex');
+        subscribeRoomsList();
+      } else if (viewName === 'operator') {
+        opRoot.classList.remove('hidden');
+        opRoot.classList.add('flex');
+        mountStageTo('operator-stage-mount');
+        renderAllOperatorPanels();
+        renderStage();
+      } else if (viewName === 'player') {
+        plRoot.classList.remove('hidden');
+        mountStageTo('player-stage-mount');
+        renderStage();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. 방 목록 관리 & 실시간 동기화 (Firestore + 로컬 BroadcastChannel)
+    // -------------------------------------------------------------------------
+    function loadLocalRooms() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_ROOMS_KEY) || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveLocalRooms(list) {
+      try {
+        localStorage.setItem(LOCAL_ROOMS_KEY, JSON.stringify(list));
+      } catch (e) {
+        console.warn('로컬 저장소 용량 부족:', e);
+      }
+    }
+
+    function subscribeRoomsList() {
+      if (unsubRooms) {
+        unsubRooms();
+        unsubRooms = null;
+      }
+
+      if (cloudEnabled && db) {
+        try {
+          unsubRooms = onSnapshot(getRoomsCollectionRef(), (snap) => {
+            const list = [];
+            snap.forEach((docSnap) => {
+              const d = docSnap.data();
+              if (d) list.push({ id: docSnap.id, ...d });
+            });
+            list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            roomsList = list;
+            renderLobbyRooms();
+          }, (err) => {
+            console.warn('방 목록 구독 오류:', err);
+            roomsList = loadLocalRooms();
+            renderLobbyRooms();
+          });
+          return;
+        } catch (err) {
+          console.warn('방 목록 Firestore 연결 실패:', err);
+        }
+      }
+
+      roomsList = loadLocalRooms();
+      renderLobbyRooms();
+    }
+
+    function renderLobbyRooms() {
+      const grid = document.getElementById('lobby-room-grid');
+      const countBadge = document.getElementById('lobby-room-count');
+      const query = (document.getElementById('lobby-search-input')?.value || '').trim().toLowerCase();
+
+      const filtered = roomsList.filter(r => {
+        if (!query) return true;
+        return (r.title || '').toLowerCase().includes(query) ||
+               (r.id || '').toLowerCase().includes(query) ||
+               (r.hostName || '').toLowerCase().includes(query);
+      });
+
+      if (countBadge) countBadge.textContent = String(filtered.length);
+      if (!grid) return;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-16 text-center bg-zinc-900/50 border border-dashed border-zinc-800 rounded-2xl space-y-2">
+            <p class="text-sm font-semibold text-zinc-300">아직 생성된 방이 없습니다</p>
+            <p class="text-xs text-zinc-500">우측 상단의 [+ 새 방 만들기] 버튼으로 첫 번째 미연시 방을 만들어 보세요!</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(room => {
+        const isCreator = currentUser && room.hostUsername === currentUser.username;
+        return `
+          <div class="bg-zinc-900 border border-zinc-800 hover:border-zinc-700 rounded-2xl p-4 flex flex-col justify-between gap-4 shadow-lg transition">
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="inline-block px-2 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-indigo-300 mb-1">${escapeHtml(room.id)}</span>
+                  <h4 class="font-bold text-sm text-white truncate">${escapeHtml(room.title)}</h4>
+                </div>
+                ${isCreator ? `<button data-del-room="${escapeHtml(room.id)}" class="btn-del-room shrink-0 px-2 py-1 rounded-lg bg-zinc-800 hover:bg-rose-600/80 text-[10px] text-zinc-400 hover:text-white transition">삭제</button>` : ''}
+              </div>
+              <p class="text-xs text-zinc-400 line-clamp-2 min-h-[32px]">${escapeHtml(room.description || '실시간 미연시 스테이지 방입니다.')}</p>
+              <div class="flex items-center justify-between text-[11px] text-zinc-500 pt-1">
+                <span>방장: <strong class="text-zinc-300">${escapeHtml(room.hostName || '익명')}</strong></span>
+                <span class="flex items-center gap-1 text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>LIVE</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80">
+              <button data-join-player="${escapeHtml(room.id)}" class="btn-join-player py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+                플레이어 입장
+              </button>
+              <button data-join-master="${escapeHtml(room.id)}" class="btn-join-master py-2 rounded-xl bg-zinc-800 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 text-xs font-bold transition">
+                마스터 입장
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.btn-join-player').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rid = btn.getAttribute('data-join-player');
+          const room = roomsList.find(r => r.id === rid);
+          if (room) enterRoom(room, 'player');
         });
-      }
+      });
+
+      grid.querySelectorAll('.btn-join-master').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rid = btn.getAttribute('data-join-master');
+          const room = roomsList.find(r => r.id === rid);
+          if (room) openMasterPasswordModal(room);
+        });
+      });
+
+      grid.querySelectorAll('.btn-del-room').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const rid = btn.getAttribute('data-del-room');
+          await deleteRoomById(rid);
+        });
+      });
     }
 
-    function triggerCharEffect(charId, effectName) {
-      if (!effectName || effectName === 'none') return;
-      const charsLayer = document.getElementById('vn-chars-layer');
-      if (!charsLayer) return;
-      const slot = Array.from(charsLayer.children).find(el => el.dataset.charId === charId);
-      const inner = slot?.querySelector('.vn-char-inner');
-      if (!inner) return;
+    async function createRoom(title, description, masterPassword) {
+      const roomId = 'VN-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+      const initialState = createDefaultGameState();
+      const roomObj = {
+        id: roomId,
+        title: title.trim(),
+        description: description.trim(),
+        masterPassword: masterPassword,
+        hostUsername: currentUser ? currentUser.username : 'guest',
+        hostName: currentUser ? (currentUser.nickname || currentUser.username) : '게스트',
+        createdAt: Date.now(),
+        stateJson: JSON.stringify(initialState)
+      };
 
-      const fxClasses = ['char-fx-fade', 'char-fx-jump', 'char-fx-shake', 'char-fx-nod', 'char-fx-pop', 'char-fx-flash'];
-      inner.classList.remove(...fxClasses);
-      void inner.offsetWidth;
-      inner.classList.add(`char-fx-${effectName}`);
-    }
-
-    function setSyncStatus(connected) {
-      const dot = document.getElementById('sync-dot');
-      const text = document.getElementById('sync-text');
-      const badge = document.getElementById('sync-status-badge');
-      if (!dot || !text || !badge) return;
-      if (connected) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-        text.textContent = '플레이어 연결됨';
-        badge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-zinc-500';
-        text.textContent = '플레이어 대기 중';
-      }
-    }
-
-    // BroadcastChannel 수신 리스너
-    channel.onmessage = (event) => {
-      const data = event.data;
-      if (!data || !data.type) return;
-
-      if (isPlayerMode) {
-        if (data.type === 'STATE_UPDATE' && data.payload) {
-          state = data.payload;
-          renderStage();
-        } else if (data.type === 'TRIGGER_EFFECT') {
-          triggerStageEffect(data.effect);
-        } else if (data.type === 'TRIGGER_CHAR_EFFECT') {
-          triggerCharEffect(data.charId, data.effect);
+      if (cloudEnabled && db) {
+        try {
+          await setDoc(getRoomDocRef(roomId), roomObj);
+          showToast(`온라인 방 [${roomId}]이 생성되었습니다!`, 'success');
+        } catch (err) {
+          console.error('Firestore 방 생성 오류:', err);
+          showToast('클라우드 저장 실패 — 로컬 방으로 생성합니다.', 'error');
+          const local = loadLocalRooms();
+          local.unshift(roomObj);
+          saveLocalRooms(local);
         }
       } else {
-        if (data.type === 'REQUEST_SYNC') {
-          setSyncStatus(true);
-          broadcastState();
-          showToast('플레이어 탭이 연결되어 실시간 동기화가 시작되었습니다.', 'success');
-        }
+        const local = loadLocalRooms();
+        local.unshift(roomObj);
+        saveLocalRooms(local);
+        roomsList = local;
+        showToast(`방 [${roomId}]이 생성되었습니다!`, 'success');
       }
-    };
 
-    // -------------------------------------------------------------------------
-    // 4. 스테이지 마운트 & 렌더링 (조작자/플레이어 공용)
-    // -------------------------------------------------------------------------
-    function mountStage() {
-      const opMount = document.getElementById('operator-stage-mount');
-      const plMount = document.getElementById('player-stage-mount');
-      const template = document.getElementById('vn-stage-template');
-
-      opMount.innerHTML = '';
-      plMount.innerHTML = '';
-
-      const clone = template.content.cloneNode(true);
-      if (isPlayerMode) {
-        document.getElementById('operator-mode-root').classList.add('hidden');
-        document.getElementById('player-mode-root').classList.remove('hidden');
-        plMount.appendChild(clone);
-      } else {
-        document.getElementById('player-mode-root').classList.add('hidden');
-        document.getElementById('operator-mode-root').classList.remove('hidden');
-        opMount.appendChild(clone);
-      }
-      renderStage(true);
+      enterRoom(roomObj, 'operator');
     }
 
-    function triggerStageEffect(effectName) {
+    async function deleteRoomById(roomId) {
+      if (cloudEnabled && db) {
+        try {
+          await deleteDoc(getRoomDocRef(roomId));
+          showToast('방이 삭제되었습니다.', 'info');
+          return;
+        } catch (err) {
+          console.error('방 삭제 오류:', err);
+        }
+      }
+      const local = loadLocalRooms().filter(r => r.id !== roomId);
+      saveLocalRooms(local);
+      roomsList = local;
+      renderLobbyRooms();
+      showToast('방이 삭제되었습니다.', 'info');
+    }
+
+    function openMasterPasswordModal(room) {
+      pendingMasterRoom = room;
+      const modal = document.getElementById('master-pw-modal');
+      const label = document.getElementById('master-pw-room-label');
+      const input = document.getElementById('master-pw-input');
+      const errEl = document.getElementById('master-pw-error');
+
+      label.textContent = `[${room.title}] 방에 마스터로 입장하려면 비밀번호를 입력하세요.`;
+      input.value = '';
+      errEl.classList.add('hidden');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeMasterPasswordModal() {
+      const modal = document.getElementById('master-pw-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingMasterRoom = null;
+    }
+
+    function setupRoomSync(roomId, role) {
+      if (unsubCurrentRoom) {
+        unsubCurrentRoom();
+        unsubCurrentRoom = null;
+      }
+      if (broadcastChannel) {
+        broadcastChannel.close();
+        broadcastChannel = null;
+      }
+
+      const syncDot = document.getElementById('sync-dot');
+      const syncText = document.getElementById('sync-text');
+
+      // 1) 같은 브라우저 탭 실시간 통신 (BroadcastChannel)
+      if ('BroadcastChannel' in window) {
+        broadcastChannel = new BroadcastChannel(`vn-live-studio-${roomId}`);
+        broadcastChannel.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg) return;
+          if (msg.type === 'STATE_UPDATE' && currentView === 'player') {
+            state = msg.state;
+            renderStage();
+          } else if (msg.type === 'PLAYER_HELLO' && currentView === 'operator') {
+            if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+            if (syncText) syncText.textContent = '플레이어 연결됨';
+            broadcastChannel.postMessage({ type: 'STATE_UPDATE', state });
+          }
+        };
+        if (role === 'player') {
+          broadcastChannel.postMessage({ type: 'PLAYER_HELLO' });
+        }
+      }
+
+      // 2) Firebase Firestore 실시간 구독
+      if (cloudEnabled && db) {
+        if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        if (syncText) syncText.textContent = 'Firebase 온라인 송출 중';
+
+        unsubCurrentRoom = onSnapshot(getRoomDocRef(roomId), (docSnap) => {
+          if (!docSnap.exists()) return;
+          const data = docSnap.data();
+          currentRoomMeta = { id: docSnap.id, ...data };
+          if (data.stateJson && currentView === 'player') {
+            try {
+              state = JSON.parse(data.stateJson);
+              renderStage();
+            } catch (e) {
+              console.warn('상태 파싱 오류:', e);
+            }
+          }
+        }, (err) => {
+          console.warn('방 실시간 구독 오류:', err);
+        });
+      } else {
+        if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        if (syncText) syncText.textContent = '로컬 탭 동기화 대기';
+      }
+    }
+
+    function enterRoom(room, role) {
+      currentRoomId = room.id;
+      currentRoomMeta = room;
+
+      if (room.stateJson) {
+        try {
+          state = JSON.parse(room.stateJson);
+        } catch (e) {
+          state = createDefaultGameState();
+        }
+      } else {
+        state = createDefaultGameState();
+      }
+
+      const opTitle = document.getElementById('operator-room-title');
+      const opCode = document.getElementById('operator-room-code');
+      if (opTitle) opTitle.textContent = room.title || '미연시 라이브 스튜디오';
+      if (opCode) opCode.textContent = room.id;
+
+      lastRenderedDialogueKey = '';
+      lastPlayedFxId = state.screenFx ? state.screenFx.seq : 0;
+      lastPlayedCharFxMap = {};
+
+      setupRoomSync(room.id, role);
+      setView(role);
+    }
+
+    function leaveCurrentRoom() {
+      if (unsubCurrentRoom) {
+        unsubCurrentRoom();
+        unsubCurrentRoom = null;
+      }
+      if (broadcastChannel) {
+        broadcastChannel.close();
+        broadcastChannel = null;
+      }
+      currentRoomId = null;
+      currentRoomMeta = null;
+      setView('lobby');
+    }
+
+    function broadcastState() {
+      renderStage();
+
+      if (broadcastChannel) {
+        try {
+          broadcastChannel.postMessage({ type: 'STATE_UPDATE', state });
+        } catch (e) {}
+      }
+
+      if (!currentRoomId) return;
+
+      const serialized = JSON.stringify(state);
+
+      // 로컬 방 저장소 업데이트
+      const localRooms = loadLocalRooms();
+      const idx = localRooms.findIndex(r => r.id === currentRoomId);
+      if (idx >= 0) {
+        localRooms[idx].stateJson = serialized;
+        saveLocalRooms(localRooms);
+      }
+
+      // Firebase Firestore 동기화 (디바운스 적용으로 불필요한 쓰기 최소화)
+      if (cloudEnabled && db) {
+        if (cloudSyncDebounceTimer) clearTimeout(cloudSyncDebounceTimer);
+        cloudSyncDebounceTimer = setTimeout(async () => {
+          try {
+            if (serialized.length > 950000) {
+              showToast('이미지 총 용량이 1MB에 가까워 동기화가 지연될 수 있습니다. 불필요한 이미지를 정리해 주세요.', 'error');
+              return;
+            }
+            await updateDoc(getRoomDocRef(currentRoomId), {
+              stateJson: serialized,
+              updatedAt: Date.now()
+            });
+          } catch (err) {
+            console.warn('Firestore 상태 동기화 실패:', err);
+          }
+        }, 120);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. 공통 미연시 스테이지 렌더링 (조작자 프리뷰 & 플레이어 공용)
+    // -------------------------------------------------------------------------
+    function mountStageTo(mountId) {
+      const mount = document.getElementById(mountId);
+      if (!mount) return;
+      const otherMountId = mountId === 'operator-stage-mount' ? 'player-stage-mount' : 'operator-stage-mount';
+      const otherMount = document.getElementById(otherMountId);
+      if (otherMount) otherMount.innerHTML = '';
+
+      mount.innerHTML = '';
+      const tpl = document.getElementById('vn-stage-template');
+      if (tpl) {
+        mount.appendChild(tpl.content.cloneNode(true));
+      }
+    }
+
+    function renderStage() {
       const stageRoot = document.getElementById('vn-stage-root');
-      const flashLayer = document.getElementById('vn-flash-layer');
       if (!stageRoot) return;
 
-      if (effectName === 'shake') {
-        stageRoot.classList.remove('effect-shake');
-        void stageRoot.offsetWidth;
-        stageRoot.classList.add('effect-shake');
-      } else if (effectName === 'flash' && flashLayer) {
-        flashLayer.classList.remove('trigger');
-        void flashLayer.offsetWidth;
-        flashLayer.classList.add('trigger');
-      }
-    }
-
-    function renderStage(forceInstantText = false) {
       const bgLayer = document.getElementById('vn-bg-layer');
       const charsLayer = document.getElementById('vn-chars-layer');
       const cgLayer = document.getElementById('vn-cg-layer');
       const centerOverlay = document.getElementById('vn-center-overlay');
       const centerImg = document.getElementById('vn-center-img');
+      const flashLayer = document.getElementById('vn-flash-layer');
       const dialogueWrapper = document.getElementById('vn-dialogue-wrapper');
       const speakerBadge = document.getElementById('vn-speaker-badge');
-      const dialogueText = document.getElementById('vn-dialogue-text');
+      const dialogueTextEl = document.getElementById('vn-dialogue-text');
 
-      if (!bgLayer || !charsLayer) return;
-
-      // 1) 배경 적용
-      const bg = state.backgrounds.find(b => b.id === state.currentBgId) || state.backgrounds[0];
-      if (bg) {
-        bgLayer.style.backgroundImage = `url("${bg.url}")`;
+      // 1) 배경 렌더링
+      const activeBg = (state.backgrounds || []).find(b => b.id === state.currentBgId) || (state.backgrounds || [])[0];
+      if (bgLayer && activeBg) {
+        bgLayer.style.backgroundImage = `url("${activeBg.url}")`;
       }
 
-      // 2) 등장인물 자동 배치 & 발화자 강조
-      const activeChars = state.activeCharIds
-        .map(id => state.characters.find(c => c.id === id))
-        .filter(Boolean);
+      // 2) 이벤트 CG 레이어 (CG 활성화 시 캐릭터와 중앙 이미지를 완전히 가리고 숨김)
+      const activeCg = state.activeCgId
+        ? (state.cgs || []).find(c => c.id === state.activeCgId)
+        : null;
 
-      const count = activeChars.length;
-      const existingNodes = new Map();
-      Array.from(charsLayer.children).forEach(node => {
-        existingNodes.set(node.dataset.charId, node);
-      });
-
-      // 퇴장한 캐릭터 제거
-      existingNodes.forEach((node, id) => {
-        if (!state.activeCharIds.includes(id)) {
-          node.remove();
-        }
-      });
-
-      // 무대 위 캐릭터 배치 및 스타일 업데이트
-      activeChars.forEach((char, idx) => {
-        const currentUrl = getCharacterCurrentUrl(char);
-        let slot = existingNodes.get(char.id);
-        if (!slot) {
-          slot = document.createElement('div');
-          slot.className = 'vn-char-slot';
-          slot.dataset.charId = char.id;
-          const inner = document.createElement('div');
-          inner.className = 'vn-char-inner';
-          const img = document.createElement('img');
-          img.src = currentUrl;
-          img.alt = char.name;
-          img.onerror = () => {
-            img.src = 'https://placehold.co/320x540/27272a/a1a1aa?text=' + encodeURIComponent(char.name);
-          };
-          inner.appendChild(img);
-          slot.appendChild(inner);
-          charsLayer.appendChild(slot);
+      if (cgLayer) {
+        if (activeCg) {
+          cgLayer.style.backgroundImage = `url("${activeCg.url}")`;
+          cgLayer.classList.add('active');
         } else {
-          const img = slot.querySelector('img');
-          if (img && img.getAttribute('src') !== currentUrl) {
-            img.src = currentUrl;
+          cgLayer.classList.remove('active');
+        }
+      }
+
+      // 조작자 UI의 CG 종료 / 대사창 토글 버튼 상태 업데이트
+      const btnQuickClearCg = document.getElementById('btn-quick-clear-cg');
+      const btnToggleDialogue = document.getElementById('btn-toggle-dialogue');
+      const btnCgToggleDialogue = document.getElementById('btn-cg-toggle-dialogue');
+
+      if (btnQuickClearCg) {
+        btnQuickClearCg.classList.toggle('hidden', !activeCg);
+      }
+      if (btnToggleDialogue) {
+        btnToggleDialogue.textContent = state.dialogueVisible ? '대사창 숨기기' : '대사창 보이기';
+        btnToggleDialogue.className = state.dialogueVisible
+          ? 'px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-medium text-zinc-200 border border-zinc-700/80 transition'
+          : 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-semibold text-white transition';
+      }
+      if (btnCgToggleDialogue) {
+        btnCgToggleDialogue.textContent = state.dialogueVisible ? '대사창 숨기기' : '대사창 보이기';
+        btnCgToggleDialogue.className = state.dialogueVisible
+          ? 'px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 border border-zinc-700 transition'
+          : 'px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition';
+      }
+
+      // 3) 등장인물 자동 배치 & 발화자 강조 렌더링
+      if (charsLayer) {
+        if (activeCg) {
+          charsLayer.style.opacity = '0';
+        } else {
+          charsLayer.style.opacity = '1';
+          const stageIds = state.stageCharIds || [];
+          const count = stageIds.length;
+          const existingSlots = new Map();
+          charsLayer.querySelectorAll('.vn-char-slot').forEach(el => {
+            existingSlots.set(el.dataset.charId, el);
+          });
+
+          // 퇴장한 캐릭터 제거
+          existingSlots.forEach((el, cid) => {
+            if (!stageIds.includes(cid)) el.remove();
+          });
+
+          stageIds.forEach((cid, idx) => {
+            const char = (state.characters || []).find(c => c.id === cid);
+            if (!char) return;
+
+            const leftPercent = count === 1 ? 50 : ((idx + 1) / (count + 1)) * 100;
+            const slotWidth = Math.min(44, Math.max(24, 92 / Math.max(count, 1)));
+
+            let slot = existingSlots.get(cid);
+            if (!slot) {
+              slot = document.createElement('div');
+              slot.className = 'vn-char-slot';
+              slot.dataset.charId = cid;
+              slot.innerHTML = `<div class="vn-char-inner"><img alt="${escapeHtml(char.name)}" /></div>`;
+              charsLayer.appendChild(slot);
+            }
+
+            slot.style.left = `${leftPercent}%`;
+            slot.style.width = `${slotWidth}%`;
+
+            // 발화자 / 비화자 / 나레이션(중립) 클래스 적용
+            slot.classList.remove('is-speaking', 'is-dimmed', 'is-neutral');
+            if (!state.speakerId) {
+              slot.classList.add('is-neutral');
+            } else if (state.speakerId === cid) {
+              slot.classList.add('is-speaking');
+            } else {
+              slot.classList.add('is-dimmed');
+            }
+
+            const inner = slot.querySelector('.vn-char-inner');
+            const img = slot.querySelector('img');
+            const nextUrl = getCharacterCurrentUrl(char);
+            if (img && img.getAttribute('src') !== nextUrl) {
+              img.setAttribute('src', nextUrl);
+            }
+
+            // 표정 변경 시 애니메이션 트리거
+            const fxInfo = state.charFxTrigger && state.charFxTrigger[cid];
+            if (fxInfo && fxInfo.seq && lastPlayedCharFxMap[cid] !== fxInfo.seq) {
+              lastPlayedCharFxMap[cid] = fxInfo.seq;
+              if (inner && fxInfo.effect && fxInfo.effect !== 'none') {
+                inner.classList.remove('char-fx-fade', 'char-fx-jump', 'char-fx-shake', 'char-fx-nod', 'char-fx-pop', 'char-fx-flash');
+                void inner.offsetWidth;
+                inner.classList.add(`char-fx-${fxInfo.effect}`);
+              }
+            }
+          });
+        }
+      }
+
+      // 4) 중앙 삽입 이미지 오버레이 (CG 활성화 시 자동 숨김)
+      if (centerOverlay && centerImg) {
+        if (!activeCg && state.centerImage) {
+          if (centerImg.getAttribute('src') !== state.centerImage) {
+            centerImg.setAttribute('src', state.centerImage);
+          }
+          centerOverlay.classList.add('active');
+        } else {
+          centerOverlay.classList.remove('active');
+        }
+      }
+
+      // 5) 화면 연출 효과 (Shake / Flash)
+      if (state.screenFx && state.screenFx.seq && state.screenFx.seq !== lastPlayedFxId) {
+        lastPlayedFxId = state.screenFx.seq;
+        if (state.screenFx.type === 'shake') {
+          stageRoot.classList.remove('effect-shake');
+          void stageRoot.offsetWidth;
+          stageRoot.classList.add('effect-shake');
+        } else if (state.screenFx.type === 'flash' && flashLayer) {
+          flashLayer.classList.remove('trigger');
+          void flashLayer.offsetWidth;
+          flashLayer.classList.add('trigger');
+        }
+      }
+
+      // 6) 미연시 대사창 렌더링 (타자기 효과 포함)
+      if (dialogueWrapper) {
+        dialogueWrapper.classList.toggle('hidden-ui', !state.dialogueVisible);
+      }
+
+      const speaker = state.speakerId
+        ? (state.characters || []).find(c => c.id === state.speakerId)
+        : null;
+
+      if (speakerBadge) {
+        if (speaker) {
+          speakerBadge.textContent = speaker.name;
+          speakerBadge.style.backgroundColor = speaker.color || '#4f46e5';
+          speakerBadge.style.opacity = '1';
+        } else {
+          speakerBadge.textContent = '나레이션';
+          speakerBadge.style.backgroundColor = '#3f3f46';
+          speakerBadge.style.opacity = '0.9';
+        }
+      }
+
+      if (dialogueTextEl) {
+        const dialogueKey = `${state.dialogueSeq}_${state.dialogueText}`;
+        if (dialogueKey !== lastRenderedDialogueKey) {
+          lastRenderedDialogueKey = dialogueKey;
+          if (typewriterTimer) clearInterval(typewriterTimer);
+          const fullText = state.dialogueText || '';
+          dialogueTextEl.textContent = '';
+          if (fullText.length === 0) {
+            dialogueTextEl.textContent = '';
+          } else {
+            let idx = 0;
+            typewriterTimer = setInterval(() => {
+              idx++;
+              dialogueTextEl.textContent = fullText.slice(0, idx);
+              if (idx >= fullText.length) {
+                clearInterval(typewriterTimer);
+                typewriterTimer = null;
+              }
+            }, 22);
           }
         }
-
-        // 자동 균등 간격 계산 (1명: 50%, 2명: 33%/67%, 3명: 25%/50%/75%, ...)
-        const leftPercent = ((idx + 1) / (count + 1)) * 100;
-        slot.style.left = `${leftPercent}%`;
-
-        // 인원수가 많을수록 너비 살짝 조정
-        const widthPercent = count <= 2 ? 38 : count === 3 ? 32 : 26;
-        slot.style.width = `${widthPercent}%`;
-
-        // 발화자 강조 / 비화자 어두워짐 & 뒤로 물러남 / 나레이션 중립
-        slot.classList.remove('is-speaking', 'is-dimmed', 'is-neutral');
-        if (!state.speakerId) {
-          slot.classList.add('is-neutral');
-        } else if (state.speakerId === char.id) {
-          slot.classList.add('is-speaking');
-        } else {
-          slot.classList.add('is-dimmed');
-        }
-      });
-
-      // 3) 이벤트 CG 레이어
-      const activeCg = state.cgs.find(c => c.id === state.activeCgId);
-      if (activeCg) {
-        cgLayer.style.backgroundImage = `url("${activeCg.url}")`;
-        cgLayer.classList.add('active');
-        charsLayer.style.opacity = '0';
-      } else {
-        cgLayer.classList.remove('active');
-        charsLayer.style.opacity = '1';
-      }
-
-      // 4) 중앙 삽입 이미지 오버레이
-      if (state.centerImage && state.centerImage.url) {
-        centerImg.src = state.centerImage.url;
-        centerOverlay.classList.add('active');
-      } else {
-        centerOverlay.classList.remove('active');
-      }
-
-      // 5) 대사창 표시/숨김
-      if (state.hideDialogue) {
-        dialogueWrapper.classList.add('hidden-ui');
-      } else {
-        dialogueWrapper.classList.remove('hidden-ui');
-      }
-
-      // 6) 화자 배지 & 대사 타자기 효과
-      const speaker = state.characters.find(c => c.id === state.speakerId);
-      if (speaker) {
-        speakerBadge.textContent = speaker.name;
-        speakerBadge.style.backgroundColor = speaker.color || '#6366f1';
-        speakerBadge.style.opacity = '1';
-      } else {
-        speakerBadge.textContent = '나레이션';
-        speakerBadge.style.backgroundColor = '#3f3f46';
-        speakerBadge.style.opacity = '0.9';
-      }
-
-      if (forceInstantText || state.dialogue === lastRenderedDialogue) {
-        clearInterval(typewriterTimer);
-        dialogueText.textContent = state.dialogue;
-        lastRenderedDialogue = state.dialogue;
-      } else {
-        clearInterval(typewriterTimer);
-        lastRenderedDialogue = state.dialogue;
-        dialogueText.textContent = '';
-        let i = 0;
-        const text = state.dialogue;
-        typewriterTimer = setInterval(() => {
-          dialogueText.textContent += text.charAt(i);
-          i++;
-          if (i >= text.length) {
-            clearInterval(typewriterTimer);
-          }
-        }, 28);
-      }
-
-      // 조작자 UI 상단 CG 종료 버튼 & 대사창 토글 버튼 동기화
-      const quickClearCgBtn = document.getElementById('btn-quick-clear-cg');
-      if (quickClearCgBtn) {
-        quickClearCgBtn.classList.toggle('hidden', !state.activeCgId);
-      }
-      const toggleDialogueBtn = document.getElementById('btn-toggle-dialogue');
-      if (toggleDialogueBtn) {
-        toggleDialogueBtn.textContent = state.hideDialogue ? '대사창 보이기' : '대사창 숨기기';
-        toggleDialogueBtn.className = state.hideDialogue
-          ? 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-semibold text-white border border-indigo-400 shadow transition'
-          : 'px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-medium text-zinc-200 border border-zinc-700/80 transition';
-      }
-      const cgToggleDialogueBtn = document.getElementById('btn-cg-toggle-dialogue');
-      if (cgToggleDialogueBtn) {
-        cgToggleDialogueBtn.textContent = state.hideDialogue ? '대사창 보이기' : '대사창 숨기기';
-        cgToggleDialogueBtn.className = state.hideDialogue
-          ? 'px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white border border-indigo-400 shadow transition'
-          : 'px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 border border-zinc-700 transition';
       }
     }
 
     // -------------------------------------------------------------------------
-    // 5. 조작자 컨트롤 패널 UI 렌더링
+    // 7. 조작자(마스터) 패널 렌더링 (화자 바, 표정 바, 캐릭터/배경/CG 목록)
     // -------------------------------------------------------------------------
-    function renderOperatorPanels() {
-      if (isPlayerMode) return;
+    function renderAllOperatorPanels() {
+      const globalFxSelect = document.getElementById('global-char-effect');
+      if (globalFxSelect && state.globalCharEffect) {
+        globalFxSelect.value = state.globalCharEffect;
+      }
       renderQuickSpeakerBar();
       renderQuickExpressionBar();
       renderCharacterList();
@@ -1314,473 +1990,679 @@
       renderCgGrid();
     }
 
-    function renderQuickExpressionBar() {
-      const bar = document.getElementById('quick-expression-bar');
-      const globalSelect = document.getElementById('global-char-effect');
-      if (!bar) return;
-      if (globalSelect) globalSelect.value = state.globalCharEffect || 'fade';
-
-      bar.innerHTML = '';
-      const speaker = state.characters.find(c => c.id === state.speakerId);
-      if (!speaker) {
-        bar.innerHTML = '<span class="text-[11px] text-zinc-500">화자를 선택하면 여기에 표정 버튼이 표시됩니다</span>';
-        return;
-      }
-
-      (speaker.expressions || []).forEach(exp => {
-        const isCurrent = speaker.currentExpressionId === exp.id;
-        const btn = document.createElement('button');
-        btn.className = `px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
-          isCurrent
-            ? 'bg-indigo-600 text-white border-indigo-400 shadow'
-            : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border-zinc-700'
-        }`;
-        btn.textContent = exp.name;
-        btn.onclick = () => switchCharacterExpression(speaker.id, exp.id);
-        bar.appendChild(btn);
-      });
-    }
-
     function renderQuickSpeakerBar() {
       const bar = document.getElementById('quick-speaker-bar');
       if (!bar) return;
-      bar.innerHTML = '';
 
-      // 나레이션 버튼
-      const narrBtn = document.createElement('button');
-      const isNarr = state.speakerId === null;
-      narrBtn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition border ${
-        isNarr
-          ? 'bg-zinc-200 text-zinc-950 border-white shadow'
-          : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700'
-      }`;
-      narrBtn.textContent = '나레이션 (Alt+0)';
-      narrBtn.onclick = () => selectSpeaker(null);
-      bar.appendChild(narrBtn);
-
-      // 무대 위 캐릭터 우선, 그 외 등록 캐릭터도 선택 가능하도록 표시
-      const activeChars = state.activeCharIds
-        .map(id => state.characters.find(c => c.id === id))
+      const stageChars = (state.stageCharIds || [])
+        .map(id => (state.characters || []).find(c => c.id === id))
         .filter(Boolean);
 
-      activeChars.forEach((char, idx) => {
-        const btn = document.createElement('button');
-        const isSelected = state.speakerId === char.id;
-        btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition border flex items-center gap-1.5 ${
-          isSelected
-            ? 'text-white border-white/60 shadow-md scale-[1.02]'
-            : 'bg-zinc-800/90 text-zinc-300 border-zinc-700 hover:bg-zinc-700'
-        }`;
-        if (isSelected) {
-          btn.style.backgroundColor = char.color;
-        }
-        btn.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${isSelected ? '#fff' : char.color}"></span><span>${char.name}</span><span class="opacity-60 text-[10px]">Alt+${idx + 1}</span>`;
-        btn.onclick = () => selectSpeaker(char.id);
-        bar.appendChild(btn);
+      let html = `
+        <button data-spk="" class="quick-spk-btn px-3 py-1 rounded-full text-xs font-bold border transition ${
+          !state.speakerId
+            ? 'bg-zinc-200 text-zinc-950 border-white shadow'
+            : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700'
+        }">나레이션</button>
+      `;
+
+      stageChars.forEach((char, idx) => {
+        const isActive = state.speakerId === char.id;
+        html += `
+          <button data-spk="${escapeHtml(char.id)}" class="quick-spk-btn px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${
+            isActive
+              ? 'text-white shadow-md scale-[1.03]'
+              : 'bg-zinc-800/90 text-zinc-300 border-zinc-700 hover:bg-zinc-700'
+          }" style="${isActive ? `background-color:${char.color}; border-color:rgba(255,255,255,0.4);` : ''}">
+            <span class="w-2 h-2 rounded-full" style="background-color:${char.color}"></span>
+            <span>${escapeHtml(char.name)}</span>
+            <span class="text-[10px] opacity-60">${idx + 1}</span>
+          </button>
+        `;
+      });
+
+      bar.innerHTML = html;
+      bar.querySelectorAll('.quick-spk-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const spkId = btn.getAttribute('data-spk') || null;
+          state.speakerId = spkId;
+          renderQuickSpeakerBar();
+          renderQuickExpressionBar();
+          renderCharacterList();
+          broadcastState();
+        });
+      });
+    }
+
+    function applyCharacterExpression(charId, exprId) {
+      const char = (state.characters || []).find(c => c.id === charId);
+      if (!char || !Array.isArray(char.expressions)) return;
+      const expr = char.expressions.find(e => e.id === exprId);
+      if (!expr) return;
+
+      char.activeExpressionId = exprId;
+      const chosenEffect = expr.effect !== '' && expr.effect !== undefined
+        ? expr.effect
+        : (state.globalCharEffect || 'fade');
+
+      if (!state.charFxTrigger) state.charFxTrigger = {};
+      state.charFxTrigger[charId] = {
+        effect: chosenEffect,
+        seq: Date.now() + Math.floor(Math.random() * 1000)
+      };
+
+      renderQuickExpressionBar();
+      renderCharacterList();
+      broadcastState();
+    }
+
+    function renderQuickExpressionBar() {
+      const bar = document.getElementById('quick-expression-bar');
+      if (!bar) return;
+
+      const speaker = state.speakerId
+        ? (state.characters || []).find(c => c.id === state.speakerId)
+        : null;
+
+      if (!speaker) {
+        bar.innerHTML = `<span class="text-[11px] text-zinc-500">화자를 선택하면 이곳에 표정 버튼이 표시됩니다.</span>`;
+        return;
+      }
+
+      const exprs = speaker.expressions || [];
+      if (exprs.length === 0) {
+        bar.innerHTML = `<span class="text-[11px] text-zinc-500">등록된 표정이 없습니다.</span>`;
+        return;
+      }
+
+      bar.innerHTML = exprs.map(expr => {
+        const isActive = speaker.activeExpressionId === expr.id;
+        return `
+          <button data-qexpr-char="${escapeHtml(speaker.id)}" data-qexpr-id="${escapeHtml(expr.id)}" class="quick-expr-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+            isActive
+              ? 'bg-indigo-600 text-white border-indigo-400 shadow'
+              : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border-zinc-700'
+          }">
+            ${escapeHtml(expr.name)}
+          </button>
+        `;
+      }).join('');
+
+      bar.querySelectorAll('.quick-expr-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyCharacterExpression(
+            btn.getAttribute('data-qexpr-char'),
+            btn.getAttribute('data-qexpr-id')
+          );
+        });
       });
     }
 
     function renderCharacterList() {
-      const list = document.getElementById('character-list');
-      if (!list) return;
-      list.innerHTML = '';
+      const listEl = document.getElementById('character-list');
+      if (!listEl) return;
 
-      state.characters.forEach((char) => {
-        const onStage = state.activeCharIds.includes(char.id);
+      listEl.innerHTML = (state.characters || []).map(char => {
+        const onStage = (state.stageCharIds || []).includes(char.id);
         const isSpeaking = state.speakerId === char.id;
-        const isExpanded = expandedCharId === char.id;
-        const currentUrl = getCharacterCurrentUrl(char);
+        const isExpanded = expandedCharExprId === char.id;
+        const thumbUrl = getCharacterCurrentUrl(char);
+        const exprs = char.expressions || [];
 
-        const card = document.createElement('div');
-        card.className = `p-2.5 rounded-xl border transition space-y-2.5 ${
-          onStage ? 'bg-zinc-800/70 border-indigo-500/40' : 'bg-zinc-950/60 border-zinc-800'
-        }`;
-
-        card.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-11 h-11 rounded-lg bg-zinc-900 border border-zinc-700 overflow-hidden shrink-0 flex items-center justify-center">
-                <img src="${currentUrl}" alt="${char.name}" class="w-full h-full object-cover object-top" />
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${char.color}"></span>
-                  <span class="font-bold text-xs text-zinc-100 truncate">${char.name}</span>
-                  ${onStage ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">무대 위</span>' : ''}
-                </div>
-                <p class="text-[11px] text-zinc-500">${isSpeaking ? '현재 발화 중' : onStage ? '대기 중 (자동 배치)' : '무대 밖'}</p>
-              </div>
+        const exprManagerHtml = isExpanded ? `
+          <div class="mt-3 pt-3 border-t border-zinc-800 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-indigo-300">표정 사진 & 버튼 이름 / 효과 설정</span>
+              <span class="text-[10px] text-zinc-500">이름 수정 시 즉시 반영</span>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button data-action="toggle-stage" class="px-2 py-1.5 rounded-lg text-[11px] font-semibold transition ${
-                onStage
-                  ? 'bg-zinc-700 hover:bg-zinc-600 text-zinc-200'
-                  : 'bg-indigo-600 hover:bg-indigo-500 text-white'
-              }">
-                ${onStage ? '퇴장' : '배치'}
-              </button>
-              <button data-action="set-speaker" class="px-2 py-1.5 rounded-lg text-[11px] font-semibold transition border ${
-                isSpeaking
-                  ? 'bg-rose-600 text-white border-rose-400'
-                  : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border-zinc-700'
-              }">
-                화자
-              </button>
-              <button data-action="toggle-exp-manager" class="px-2 py-1.5 rounded-lg text-[11px] font-semibold transition border ${
-                isExpanded
-                  ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/50'
-                  : 'bg-zinc-900 hover:bg-zinc-700 text-zinc-300 border-zinc-700'
-              }">
-                표정 (${(char.expressions || []).length})
-              </button>
+            <div class="space-y-1.5">
+              ${exprs.map(expr => {
+                const isCur = char.activeExpressionId === expr.id;
+                return `
+                  <div class="flex items-center gap-1.5 p-1.5 rounded-lg bg-zinc-950/90 border ${isCur ? 'border-indigo-500/70' : 'border-zinc-800'}">
+                    <img src="${escapeHtml(expr.url)}" class="w-8 h-8 rounded object-cover bg-zinc-900 shrink-0 border border-zinc-700" />
+                    <input type="text" value="${escapeHtml(expr.name)}" data-rename-char="${escapeHtml(char.id)}" data-rename-expr="${escapeHtml(expr.id)}" class="expr-name-input w-20 sm:w-24 px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px] text-zinc-100 outline-none focus:border-indigo-500" />
+                    <select data-fx-char="${escapeHtml(char.id)}" data-fx-expr="${escapeHtml(expr.id)}" class="expr-fx-select flex-1 px-1.5 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px] text-zinc-300 outline-none">
+                      ${CHAR_EFFECT_OPTIONS.map(opt => `<option value="${opt.value}" ${(expr.effect || '') === opt.value ? 'selected' : ''}>${opt.label}</option>`).join('')}
+                    </select>
+                    <button data-apply-char="${escapeHtml(char.id)}" data-apply-expr="${escapeHtml(expr.id)}" class="btn-apply-expr px-2 py-1 rounded text-[10px] font-bold transition ${isCur ? 'bg-indigo-600 text-white' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200'}">적용</button>
+                    ${exprs.length > 1 ? `<button data-del-char="${escapeHtml(char.id)}" data-del-expr="${escapeHtml(expr.id)}" class="btn-del-expr px-1.5 py-1 rounded bg-zinc-800 hover:bg-rose-600 text-[10px] text-zinc-400 hover:text-white transition">✕</button>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- 새 표정 추가 폼 -->
+            <div class="p-2 rounded-lg bg-zinc-900/80 border border-zinc-800 space-y-1.5">
+              <div class="flex items-center gap-1.5">
+                <input type="text" id="add-expr-name-${escapeHtml(char.id)}" placeholder="새 표정 이름 (예: 당황, 놀람)" class="w-1/2 px-2 py-1 rounded bg-zinc-950 border border-zinc-700 text-[11px] text-zinc-100 outline-none focus:border-indigo-500" />
+                <select id="add-expr-fx-${escapeHtml(char.id)}" class="w-1/2 px-2 py-1 rounded bg-zinc-950 border border-zinc-700 text-[11px] text-zinc-300 outline-none">
+                  ${CHAR_EFFECT_OPTIONS.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input type="text" id="add-expr-url-${escapeHtml(char.id)}" placeholder="이미지 URL 또는 파일 선택" class="flex-1 px-2 py-1 rounded bg-zinc-950 border border-zinc-700 text-[11px] text-zinc-100 outline-none" />
+                <label class="cursor-pointer px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] text-zinc-200 whitespace-nowrap">
+                  파일
+                  <input type="file" accept="image/*" data-expr-file-char="${escapeHtml(char.id)}" class="expr-file-input hidden" />
+                </label>
+                <button data-add-expr-char="${escapeHtml(char.id)}" class="btn-add-expr px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-[11px] font-bold text-white whitespace-nowrap transition">추가</button>
+              </div>
             </div>
           </div>
+        ` : '';
 
-          <!-- 카드 내 빠른 표정 전환 버튼들 -->
-          <div class="flex items-center gap-1.5 flex-wrap pt-1 border-t border-zinc-700/40" data-role="card-exp-buttons"></div>
+        return `
+          <div class="p-3 rounded-xl bg-zinc-950/70 border ${onStage ? 'border-indigo-500/40' : 'border-zinc-800'} transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <img src="${escapeHtml(thumbUrl)}" class="w-11 h-11 rounded-xl object-cover bg-zinc-900 border border-zinc-700 shrink-0" />
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${char.color}"></span>
+                    <span class="font-bold text-xs text-zinc-100 truncate">${escapeHtml(char.name)}</span>
+                    ${onStage ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">무대 위</span>' : ''}
+                  </div>
+                  <div class="flex items-center gap-1 mt-1 flex-wrap">
+                    ${exprs.slice(0, 4).map(e => `
+                      <button data-apply-char="${escapeHtml(char.id)}" data-apply-expr="${escapeHtml(e.id)}" class="btn-apply-expr px-1.5 py-0.5 rounded text-[10px] border transition ${
+                        char.activeExpressionId === e.id
+                          ? 'bg-indigo-600/80 text-white border-indigo-400'
+                          : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                      }">${escapeHtml(e.name)}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0 flex-wrap justify-end">
+                <button data-toggle-stage="${escapeHtml(char.id)}" class="btn-toggle-stage px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  onStage
+                    ? 'bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30'
+                    : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                }">${onStage ? '퇴장' : '배치'}</button>
+                <button data-set-speaker="${escapeHtml(char.id)}" class="btn-set-speaker px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  isSpeaking
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700'
+                }">화자</button>
+                <button data-toggle-expr-panel="${escapeHtml(char.id)}" class="btn-toggle-expr-panel px-2 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  isExpanded
+                    ? 'bg-indigo-500/25 text-indigo-300 border border-indigo-500/40'
+                    : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700'
+                }">표정</button>
+              </div>
+            </div>
+            ${exprManagerHtml}
+          </div>
         `;
+      }).join('');
 
-        const expBtnRow = card.querySelector('[data-role="card-exp-buttons"]');
-        (char.expressions || []).forEach(exp => {
-          const isCur = char.currentExpressionId === exp.id;
-          const b = document.createElement('button');
-          b.className = `px-2 py-1 rounded-md text-[11px] font-medium transition border ${
-            isCur
-              ? 'bg-indigo-600 text-white border-indigo-400'
-              : 'bg-zinc-900/90 hover:bg-zinc-700 text-zinc-300 border-zinc-700/80'
-          }`;
-          b.textContent = exp.name;
-          b.onclick = () => switchCharacterExpression(char.id, exp.id);
-          expBtnRow.appendChild(b);
-        });
-
-        // 표정 상세 관리 패널 (버튼 이름 수정, 효과 지정, 새 사진 추가)
-        if (isExpanded) {
-          const manager = document.createElement('div');
-          manager.className = 'mt-2 p-2.5 rounded-xl bg-zinc-950/90 border border-zinc-800 space-y-2.5';
-
-          const header = document.createElement('div');
-          header.className = 'flex items-center justify-between';
-          header.innerHTML = `<span class="text-[11px] font-bold text-indigo-400">표정 버튼 이름 & 변경 효과 관리</span><span class="text-[10px] text-zinc-500">이름을 바로 수정할 수 있습니다</span>`;
-          manager.appendChild(header);
-
-          // 기존 표정 목록 (이름 실시간 수정 + 효과 선택 + 삭제)
-          const expListEl = document.createElement('div');
-          expListEl.className = 'space-y-1.5';
-          (char.expressions || []).forEach(exp => {
-            const row = document.createElement('div');
-            row.className = 'flex items-center gap-1.5 bg-zinc-900/90 border border-zinc-800 rounded-lg p-1.5';
-
-            const effectOptionsHtml = CHAR_EFFECT_OPTIONS.map(opt =>
-              `<option value="${opt.value}" ${exp.effect === opt.value ? 'selected' : ''}>${opt.label}</option>`
-            ).join('');
-
-            row.innerHTML = `
-              <img src="${exp.url}" alt="${exp.name}" class="w-8 h-8 rounded object-cover object-top bg-zinc-950 border border-zinc-700 shrink-0" />
-              <input type="text" value="${exp.name}" data-role="exp-name-input" placeholder="버튼 이름" class="flex-1 min-w-0 px-2 py-1 rounded bg-zinc-950 border border-zinc-700 text-[11px] text-zinc-100 outline-none focus:border-indigo-500" />
-              <select data-role="exp-effect-select" class="px-1.5 py-1 rounded bg-zinc-950 border border-zinc-700 text-[10px] text-zinc-300 outline-none focus:border-indigo-500">
-                ${effectOptionsHtml}
-              </select>
-              <button data-role="exp-delete-btn" title="표정 삭제" class="px-1.5 py-1 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[10px] font-bold transition">삭제</button>
-            `;
-
-            // 버튼 이름 실시간 수정
-            row.querySelector('[data-role="exp-name-input"]').addEventListener('input', (e) => {
-              exp.name = e.target.value || '표정';
-              // 카드 위 빠른 버튼 및 대화창 빠른 표정 바 즉시 동기화
-              renderQuickExpressionBar();
-              const idx = char.expressions.indexOf(exp);
-              if (expBtnRow.children[idx]) expBtnRow.children[idx].textContent = exp.name;
-              broadcastState();
-            });
-
-            // 표정별 변경 효과 수정
-            row.querySelector('[data-role="exp-effect-select"]').addEventListener('change', (e) => {
-              exp.effect = e.target.value;
-              broadcastState();
-              showToast(`[${exp.name}] 표정 효과가 변경되었습니다.`, 'info');
-            });
-
-            // 표정 삭제
-            row.querySelector('[data-role="exp-delete-btn"]').onclick = () => {
-              if (char.expressions.length <= 1) {
-                return showToast('최소 1개의 표정은 유지해야 합니다.', 'error');
-              }
-              char.expressions = char.expressions.filter(item => item.id !== exp.id);
-              if (char.currentExpressionId === exp.id) {
-                char.currentExpressionId = char.expressions[0].id;
-              }
-              renderStage(true);
-              renderOperatorPanels();
-              broadcastState();
-            };
-
-            expListEl.appendChild(row);
-          });
-          manager.appendChild(expListEl);
-
-          // 새 표정 사진 추가 폼
-          const addForm = document.createElement('div');
-          addForm.className = 'pt-2 border-t border-zinc-800 space-y-1.5';
-          const newFxOpts = CHAR_EFFECT_OPTIONS.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('');
-          addForm.innerHTML = `
-            <div class="text-[11px] font-semibold text-zinc-300">+ 새 표정 사진 추가</div>
-            <div class="grid grid-cols-2 gap-1.5">
-              <input type="text" data-role="new-exp-name" placeholder="버튼 이름 (예: 놀람, 화남)" class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] text-zinc-100 outline-none focus:border-indigo-500" />
-              <select data-role="new-exp-effect" class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] text-zinc-200 outline-none focus:border-indigo-500">
-                ${newFxOpts}
-              </select>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <input type="text" data-role="new-exp-url" placeholder="이미지 URL 또는 파일 선택" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] text-zinc-100 outline-none focus:border-indigo-500" />
-              <label class="cursor-pointer px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] text-zinc-200 whitespace-nowrap transition">
-                파일
-                <input type="file" data-role="new-exp-file" accept="image/*" class="hidden" />
-              </label>
-              <button data-role="btn-add-exp" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-semibold text-white whitespace-nowrap transition">추가</button>
-            </div>
-          `;
-
-          addForm.querySelector('[data-role="new-exp-file"]').addEventListener('change', async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            pendingExpFiles[char.id] = await readFileAsDataUrl(file);
-            addForm.querySelector('[data-role="new-exp-url"]').placeholder = `선택됨: ${file.name}`;
-          });
-
-          addForm.querySelector('[data-role="btn-add-exp"]').onclick = () => {
-            const expName = addForm.querySelector('[data-role="new-exp-name"]').value.trim() || '새 표정';
-            const expEffect = addForm.querySelector('[data-role="new-exp-effect"]').value;
-            const expUrl = pendingExpFiles[char.id] || addForm.querySelector('[data-role="new-exp-url"]').value.trim();
-            if (!expUrl) return showToast('표정 이미지 파일 또는 URL을 입력해주세요.', 'error');
-
-            const newExp = {
-              id: `${char.id}-exp-${Date.now()}`,
-              name: expName,
-              url: expUrl,
-              effect: expEffect
-            };
-            char.expressions.push(newExp);
-            delete pendingExpFiles[char.id];
-
-            renderOperatorPanels();
-            broadcastState();
-            showToast(`[${char.name}]에 '${expName}' 표정이 추가되었습니다.`, 'success');
-          };
-
-          manager.appendChild(addForm);
-          card.appendChild(manager);
-        }
-
-        card.querySelector('[data-action="toggle-stage"]').onclick = () => toggleCharacterOnStage(char.id);
-        card.querySelector('[data-action="set-speaker"]').onclick = () => {
-          if (!state.activeCharIds.includes(char.id)) {
-            state.activeCharIds.push(char.id);
+      // 이벤트 바인딩
+      listEl.querySelectorAll('.btn-toggle-stage').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.getAttribute('data-toggle-stage');
+          const idx = state.stageCharIds.indexOf(cid);
+          if (idx >= 0) {
+            state.stageCharIds.splice(idx, 1);
+            if (state.speakerId === cid) state.speakerId = null;
+          } else {
+            state.stageCharIds.push(cid);
           }
-          selectSpeaker(char.id);
-        };
-        card.querySelector('[data-action="toggle-exp-manager"]').onclick = () => {
-          expandedCharId = expandedCharId === char.id ? null : char.id;
+          renderQuickSpeakerBar();
+          renderQuickExpressionBar();
           renderCharacterList();
-        };
+          broadcastState();
+        });
+      });
 
-        list.appendChild(card);
+      listEl.querySelectorAll('.btn-set-speaker').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.getAttribute('data-set-speaker');
+          if (!state.stageCharIds.includes(cid)) {
+            state.stageCharIds.push(cid);
+          }
+          state.speakerId = cid;
+          renderQuickSpeakerBar();
+          renderQuickExpressionBar();
+          renderCharacterList();
+          broadcastState();
+        });
+      });
+
+      listEl.querySelectorAll('.btn-toggle-expr-panel').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.getAttribute('data-toggle-expr-panel');
+          expandedCharExprId = expandedCharExprId === cid ? null : cid;
+          renderCharacterList();
+        });
+      });
+
+      listEl.querySelectorAll('.btn-apply-expr').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyCharacterExpression(
+            btn.getAttribute('data-apply-char'),
+            btn.getAttribute('data-apply-expr')
+          );
+        });
+      });
+
+      listEl.querySelectorAll('.expr-name-input').forEach(input => {
+        input.addEventListener('input', () => {
+          const cid = input.getAttribute('data-rename-char');
+          const eid = input.getAttribute('data-rename-expr');
+          const char = state.characters.find(c => c.id === cid);
+          const expr = char && char.expressions.find(e => e.id === eid);
+          if (expr) {
+            expr.name = input.value.trim() || '표정';
+            renderQuickExpressionBar();
+            broadcastState();
+          }
+        });
+      });
+
+      listEl.querySelectorAll('.expr-fx-select').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const cid = sel.getAttribute('data-fx-char');
+          const eid = sel.getAttribute('data-fx-expr');
+          const char = state.characters.find(c => c.id === cid);
+          const expr = char && char.expressions.find(e => e.id === eid);
+          if (expr) {
+            expr.effect = sel.value;
+            broadcastState();
+          }
+        });
+      });
+
+      listEl.querySelectorAll('.btn-del-expr').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.getAttribute('data-del-char');
+          const eid = btn.getAttribute('data-del-expr');
+          const char = state.characters.find(c => c.id === cid);
+          if (!char || char.expressions.length <= 1) return;
+          char.expressions = char.expressions.filter(e => e.id !== eid);
+          if (char.activeExpressionId === eid) {
+            char.activeExpressionId = char.expressions[0].id;
+          }
+          renderQuickExpressionBar();
+          renderCharacterList();
+          broadcastState();
+        });
+      });
+
+      listEl.querySelectorAll('.expr-file-input').forEach(fileInput => {
+        fileInput.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const cid = fileInput.getAttribute('data-expr-file-char');
+          const urlInput = document.getElementById(`add-expr-url-${cid}`);
+          try {
+            const compressed = await compressImageFile(file, 720, 960, 0.82);
+            if (urlInput) urlInput.value = compressed;
+            showToast('표정 이미지가 압축되어 준비되었습니다.', 'success');
+          } catch (err) {
+            showToast('이미지 처리 중 오류가 발생했습니다.', 'error');
+          }
+        });
+      });
+
+      listEl.querySelectorAll('.btn-add-expr').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.getAttribute('data-add-expr-char');
+          const char = state.characters.find(c => c.id === cid);
+          if (!char) return;
+          const nameInput = document.getElementById(`add-expr-name-${cid}`);
+          const urlInput = document.getElementById(`add-expr-url-${cid}`);
+          const fxSelect = document.getElementById(`add-expr-fx-${cid}`);
+          const name = (nameInput?.value || '').trim();
+          const url = (urlInput?.value || '').trim();
+          if (!name || !url) {
+            showToast('표정 이름과 이미지(URL 또는 파일)를 입력해 주세요.', 'error');
+            return;
+          }
+          const newExprId = 'expr-' + Date.now();
+          char.expressions.push({
+            id: newExprId,
+            name,
+            url,
+            effect: fxSelect ? fxSelect.value : ''
+          });
+          renderQuickExpressionBar();
+          renderCharacterList();
+          broadcastState();
+          showToast(`[${char.name}]의 '${name}' 표정이 추가되었습니다!`, 'success');
+        });
       });
     }
 
     function renderBackgroundGrid() {
       const grid = document.getElementById('background-grid');
       if (!grid) return;
-      grid.innerHTML = '';
 
-      state.backgrounds.forEach((bg) => {
+      grid.innerHTML = (state.backgrounds || []).map(bg => {
         const isActive = state.currentBgId === bg.id;
-        const btn = document.createElement('button');
-        btn.className = `group relative rounded-xl overflow-hidden border text-left transition aspect-video ${
-          isActive ? 'border-indigo-500 ring-2 ring-indigo-500/40' : 'border-zinc-800 hover:border-zinc-600'
-        }`;
-        btn.innerHTML = `
-          <img src="${bg.url}" alt="${bg.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-2.5 py-1.5 flex items-center justify-between">
-            <span class="text-[11px] font-semibold text-white truncate">${bg.name}</span>
-            ${isActive ? '<span class="w-2 h-2 rounded-full bg-indigo-400"></span>' : ''}
-          </div>
+        return `
+          <button data-bg-id="${escapeHtml(bg.id)}" class="bg-card group relative rounded-xl overflow-hidden border-2 text-left transition ${
+            isActive ? 'border-indigo-500 shadow-lg shadow-indigo-500/20' : 'border-zinc-800 hover:border-zinc-600'
+          }">
+            <div class="aspect-video w-full bg-cover bg-center" style="background-image:url('${escapeHtml(bg.url)}')"></div>
+            <div class="px-2.5 py-1.5 bg-zinc-950/90 flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-zinc-200 truncate">${escapeHtml(bg.name)}</span>
+              ${isActive ? '<span class="text-[10px] font-bold text-indigo-400">사용 중</span>' : ''}
+            </div>
+          </button>
         `;
-        btn.onclick = () => {
-          state.currentBgId = bg.id;
-          renderStage();
+      }).join('');
+
+      grid.querySelectorAll('.bg-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.currentBgId = btn.getAttribute('data-bg-id');
           renderBackgroundGrid();
           broadcastState();
-        };
-        grid.appendChild(btn);
+        });
       });
     }
 
     function renderCgGrid() {
       const grid = document.getElementById('cg-grid');
       if (!grid) return;
-      grid.innerHTML = '';
 
-      state.cgs.forEach((cg) => {
+      grid.innerHTML = (state.cgs || []).map(cg => {
         const isActive = state.activeCgId === cg.id;
-        const btn = document.createElement('button');
-        btn.className = `group relative rounded-xl overflow-hidden border text-left transition aspect-video ${
-          isActive ? 'border-rose-500 ring-2 ring-rose-500/50' : 'border-zinc-800 hover:border-zinc-600'
-        }`;
-        btn.innerHTML = `
-          <img src="${cg.url}" alt="${cg.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-2.5 py-1.5 flex items-center justify-between">
-            <span class="text-[11px] font-semibold text-white truncate">${cg.name}</span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded ${isActive ? 'bg-rose-600 text-white' : 'bg-black/60 text-zinc-300'}">${isActive ? '실행 중' : '실행'}</span>
-          </div>
+        return `
+          <button data-cg-id="${escapeHtml(cg.id)}" class="cg-card group relative rounded-xl overflow-hidden border-2 text-left transition ${
+            isActive ? 'border-rose-500 shadow-lg shadow-rose-500/25' : 'border-zinc-800 hover:border-zinc-600'
+          }">
+            <div class="aspect-video w-full bg-cover bg-center" style="background-image:url('${escapeHtml(cg.url)}')"></div>
+            <div class="px-2.5 py-1.5 bg-zinc-950/90 flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-zinc-200 truncate">${escapeHtml(cg.name)}</span>
+              ${isActive ? '<span class="text-[10px] font-bold text-rose-400">실행 중</span>' : ''}
+            </div>
+          </button>
         `;
-        btn.onclick = () => {
-          if (isActive) {
-            stopCg();
-          } else {
-            startCg(cg);
-          }
-        };
-        grid.appendChild(btn);
+      }).join('');
+
+      grid.querySelectorAll('.cg-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cgId = btn.getAttribute('data-cg-id');
+          state.activeCgId = cgId;
+          // CG 실행 시 대화창 잠시 숨기고 중앙 이미지도 치움
+          state.dialogueVisible = false;
+          state.centerImage = null;
+          renderCgGrid();
+          broadcastState();
+          showToast('이벤트 CG를 실행했습니다. [대사창 보이기]로 대화를 이어갈 수 있습니다.', 'info');
+        });
       });
     }
 
-    // -------------------------------------------------------------------------
-    // 6. 핵심 액션 핸들러
-    // -------------------------------------------------------------------------
-    function startCg(cg) {
-      state.activeCgId = cg.id;
-      // CG 실행 시 대화창 숨김 + 화면에 떠 있는 중앙 이미지 모두 정리
-      state.hideDialogue = true;
-      state.centerImage = null;
-      renderStage(true);
-      renderCgGrid();
-      broadcastState();
-      showToast(`이벤트 CG [${cg.name}] 실행 (대화창은 '대사창 보이기' 버튼으로 다시 켤 수 있습니다)`, 'info');
-    }
-
-    function stopCg() {
-      state.activeCgId = null;
-      state.hideDialogue = false;
-      renderStage(true);
-      renderCgGrid();
-      broadcastState();
-      showToast('이벤트 CG를 종료하고 일반 화면으로 돌아왔습니다.', 'info');
-    }
-
-    function toggleDialogueVisibility() {
-      state.hideDialogue = !state.hideDialogue;
-      renderStage(true);
-      broadcastState();
-    }
-
-    function selectSpeaker(charId) {
-      state.speakerId = charId;
-      renderStage(true);
-      renderOperatorPanels();
-      broadcastState();
-    }
-
-    function switchCharacterExpression(charId, expId) {
-      const char = state.characters.find(c => c.id === charId);
-      if (!char || !char.expressions) return;
-      const exp = char.expressions.find(e => e.id === expId);
-      if (!exp) return;
-
-      // 무대에 없던 캐릭터라면 자동으로 무대에 배치
-      if (!state.activeCharIds.includes(charId)) {
-        state.activeCharIds.push(charId);
-      }
-
-      char.currentExpressionId = exp.id;
-      const effectToPlay = exp.effect === 'default' ? (state.globalCharEffect || 'fade') : exp.effect;
-
-      renderStage(true);
-      renderOperatorPanels();
-      broadcastState();
-      broadcastCharEffect(charId, effectToPlay);
-    }
-
-    function toggleCharacterOnStage(charId) {
-      const idx = state.activeCharIds.indexOf(charId);
-      if (idx >= 0) {
-        state.activeCharIds.splice(idx, 1);
-        if (state.speakerId === charId) {
-          state.speakerId = null;
-        }
-      } else {
-        state.activeCharIds.push(charId);
-      }
-      renderStage(true);
-      renderOperatorPanels();
-      broadcastState();
-    }
-
-    function sendDialogue() {
-      const input = document.getElementById('dialogue-input');
-      const text = input.value.trim();
-      if (!text) return;
-
-      state.dialogue = text;
-      state.hideDialogue = false;
-
-      const speaker = state.characters.find(c => c.id === state.speakerId);
-      state.backlog.push({
-        speaker: speaker ? speaker.name : '나레이션',
-        color: speaker ? speaker.color : '#71717a',
-        text
-      });
-      if (state.backlog.length > 60) state.backlog.shift();
-
-      input.value = '';
-      renderStage(false);
-      broadcastState();
-    }
-
-    function setCenterImage(url) {
-      state.centerImage = url ? { url } : null;
-      renderStage(true);
-      broadcastState();
-      if (url) showToast('중앙 이미지가 화면에 표시되었습니다.', 'success');
-    }
-
-    function openBacklog() {
+    function openBacklogModal() {
       const modal = document.getElementById('backlog-modal');
       const list = document.getElementById('backlog-list');
-      list.innerHTML = '';
+      if (!modal || !list) return;
 
-      if (state.backlog.length === 0) {
-        list.innerHTML = '<p class="text-zinc-500 text-center py-8">아직 기록된 대사가 없습니다.</p>';
+      const logs = state.backlog || [];
+      if (logs.length === 0) {
+        list.innerHTML = `<p class="text-center text-zinc-500 py-8">아직 기록된 대사가 없습니다.</p>`;
       } else {
-        [...state.backlog].reverse().forEach(item => {
-          const row = document.createElement('div');
-          row.className = 'p-3 rounded-xl bg-zinc-950/70 border border-zinc-800/80 space-y-1';
-          row.innerHTML = `
-            <div class="flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full" style="background:${item.color}"></span>
-              <span class="font-bold text-xs" style="color:${item.color}">${item.speaker}</span>
+        list.innerHTML = logs.map(item => `
+          <div class="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800/80 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold" style="color:${escapeHtml(item.speakerColor || '#a1a1aa')}">${escapeHtml(item.speakerName || '나레이션')}</span>
+              <span class="text-[10px] text-zinc-500">${escapeHtml(item.time || '')}</span>
             </div>
-            <p class="text-zinc-200 text-sm whitespace-pre-wrap">${item.text}</p>
-          `;
-          list.appendChild(row);
-        });
+            <p class="text-zinc-200 whitespace-pre-wrap leading-relaxed">${escapeHtml(item.text)}</p>
+          </div>
+        `).join('');
       }
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      list.scrollTop = list.scrollHeight;
+    }
+
+    function sendDialogue() {
+      const input = document.getElementById('dialogue-input');
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+
+      state.dialogueText = text;
+      state.dialogueSeq = (state.dialogueSeq || 0) + 1;
+      state.dialogueVisible = true;
+
+      const spk = state.speakerId
+        ? (state.characters || []).find(c => c.id === state.speakerId)
+        : null;
+
+      if (!Array.isArray(state.backlog)) state.backlog = [];
+      state.backlog.push({
+        speakerName: spk ? spk.name : '나레이션',
+        speakerColor: spk ? spk.color : '#a1a1aa',
+        text,
+        time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+      });
+      if (state.backlog.length > 60) {
+        state.backlog = state.backlog.slice(-60);
+      }
+
+      input.value = '';
+      broadcastState();
     }
 
     // -------------------------------------------------------------------------
-    // 7. 이벤트 바인딩 & 초기화
+    // 8. 전체 UI 이벤트 바인딩
     // -------------------------------------------------------------------------
-    function bindEvents() {
-      // 대사 송출
-      document.getElementById('btn-send-dialogue').onclick = sendDialogue;
+    function bindAllEvents() {
+      // 로그인 / 회원가입 탭
+      const tabLogin = document.getElementById('auth-tab-login');
+      const tabSignup = document.getElementById('auth-tab-signup');
+      const nickGroup = document.getElementById('auth-nickname-group');
+      const authSubmitBtn = document.getElementById('auth-submit-btn');
+      const authErr = document.getElementById('auth-error-msg');
+
+      tabLogin.addEventListener('click', () => {
+        authMode = 'login';
+        tabLogin.className = 'py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition';
+        tabSignup.className = 'py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-zinc-200 transition';
+        nickGroup.classList.add('hidden');
+        authSubmitBtn.textContent = '로그인하기';
+        authErr.classList.add('hidden');
+      });
+
+      tabSignup.addEventListener('click', () => {
+        authMode = 'signup';
+        tabSignup.className = 'py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition';
+        tabLogin.className = 'py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-zinc-200 transition';
+        nickGroup.classList.remove('hidden');
+        authSubmitBtn.textContent = '회원가입 & 시작하기';
+        authErr.classList.add('hidden');
+      });
+
+      document.getElementById('auth-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const username = document.getElementById('auth-username').value.trim();
+        const password = document.getElementById('auth-password').value;
+        const nickname = document.getElementById('auth-nickname').value.trim();
+        const accounts = loadLocalAccounts();
+
+        if (!username || !password) {
+          authErr.textContent = '아이디와 비밀번호를 모두 입력해 주세요.';
+          authErr.classList.remove('hidden');
+          return;
+        }
+
+        if (authMode === 'signup') {
+          if (accounts[username]) {
+            authErr.textContent = '이미 존재하는 아이디입니다.';
+            authErr.classList.remove('hidden');
+            return;
+          }
+          accounts[username] = { username, password, nickname: nickname || username };
+          saveLocalAccounts(accounts);
+          saveSession({ username, nickname: nickname || username });
+          showToast('회원가입이 완료되었습니다!', 'success');
+          setView('lobby');
+        } else {
+          const acc = accounts[username];
+          if (!acc || acc.password !== password) {
+            authErr.textContent = '아이디 또는 비밀번호가 일치하지 않습니다. (처음이라면 회원가입을 진행해 주세요)';
+            authErr.classList.remove('hidden');
+            return;
+          }
+          saveSession({ username: acc.username, nickname: acc.nickname });
+          showToast(`${acc.nickname}님, 환영합니다!`, 'success');
+          setView('lobby');
+        }
+      });
+
+      document.getElementById('btn-guest-login').addEventListener('click', () => {
+        const guestNum = Math.floor(1000 + Math.random() * 9000);
+        saveSession({ username: `guest_${guestNum}`, nickname: `게스트_${guestNum}` });
+        showToast('게스트로 입장했습니다.', 'info');
+        setView('lobby');
+      });
+
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        localStorage.removeItem(LOCAL_SESSION_KEY);
+        currentUser = null;
+        setView('login');
+      });
+
+      // 새 방 만들기 모달
+      const createModal = document.getElementById('create-room-modal');
+      const closeCreateModal = () => {
+        createModal.classList.add('hidden');
+        createModal.classList.remove('flex');
+      };
+      document.getElementById('btn-open-create-room').addEventListener('click', () => {
+        document.getElementById('create-room-title').value = '';
+        document.getElementById('create-room-desc').value = '';
+        document.getElementById('create-room-password').value = '';
+        createModal.classList.remove('hidden');
+        createModal.classList.add('flex');
+      });
+      document.getElementById('close-create-room-btn').addEventListener('click', closeCreateModal);
+      document.getElementById('cancel-create-room-btn').addEventListener('click', closeCreateModal);
+      document.getElementById('confirm-create-room-btn').addEventListener('click', async () => {
+        const title = document.getElementById('create-room-title').value.trim();
+        const desc = document.getElementById('create-room-desc').value.trim();
+        const pw = document.getElementById('create-room-password').value;
+        if (!title) {
+          showToast('방 제목을 입력해 주세요.', 'error');
+          return;
+        }
+        if (!pw) {
+          showToast('마스터 비밀번호를 입력해 주세요.', 'error');
+          return;
+        }
+        closeCreateModal();
+        await createRoom(title, desc, pw);
+      });
+
+      // 로비 검색
+      document.getElementById('lobby-search-input').addEventListener('input', renderLobbyRooms);
+
+      // 마스터 비밀번호 확인 모달
+      const submitMasterPw = () => {
+        if (!pendingMasterRoom) return;
+        const inputVal = document.getElementById('master-pw-input').value;
+        const errEl = document.getElementById('master-pw-error');
+        if (inputVal === pendingMasterRoom.masterPassword) {
+          const targetRoom = pendingMasterRoom;
+          closeMasterPasswordModal();
+          enterRoom(targetRoom, 'operator');
+        } else {
+          errEl.classList.remove('hidden');
+        }
+      };
+      document.getElementById('close-master-pw-btn').addEventListener('click', closeMasterPasswordModal);
+      document.getElementById('cancel-master-pw-btn').addEventListener('click', closeMasterPasswordModal);
+      document.getElementById('submit-master-pw-btn').addEventListener('click', submitMasterPw);
+      document.getElementById('master-pw-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitMasterPw();
+      });
+
+      // 백로그 모달
+      document.getElementById('btn-open-backlog').addEventListener('click', openBacklogModal);
+      document.getElementById('player-open-backlog').addEventListener('click', openBacklogModal);
+      document.getElementById('close-backlog-btn').addEventListener('click', () => {
+        const modal = document.getElementById('backlog-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+
+      // 로비 복귀 및 모드 전환
+      document.getElementById('btn-operator-back-lobby').addEventListener('click', leaveCurrentRoom);
+      document.getElementById('player-back-lobby-btn').addEventListener('click', leaveCurrentRoom);
+      document.getElementById('exit-player-mode-btn').addEventListener('click', () => {
+        if (currentRoomMeta) {
+          openMasterPasswordModal(currentRoomMeta);
+        } else {
+          leaveCurrentRoom();
+        }
+      });
+
+      document.getElementById('btn-switch-player-inline').addEventListener('click', () => {
+        setView('player');
+      });
+
+      document.getElementById('btn-open-player-tab').addEventListener('click', () => {
+        if (!currentRoomId) return;
+        const url = new URL(window.location.href);
+        url.searchParams.set('mode', 'player');
+        url.searchParams.set('roomId', currentRoomId);
+        window.open(url.toString(), '_blank');
+      });
+
+      document.getElementById('btn-copy-invite-link').addEventListener('click', () => {
+        if (!currentRoomId) return;
+        const url = new URL(window.location.href);
+        url.searchParams.set('mode', 'player');
+        url.searchParams.set('roomId', currentRoomId);
+        if (copyTextFallback(url.toString())) {
+          showToast('플레이어 초대 링크가 복사되었습니다! 친구에게 공유해 보세요.', 'success');
+        } else {
+          showToast('링크 복사에 실패했습니다.', 'error');
+        }
+      });
+
+      // 화면 효과 및 대사창 토글
+      document.getElementById('btn-fx-shake').addEventListener('click', () => {
+        state.screenFx = { type: 'shake', seq: Date.now() };
+        broadcastState();
+      });
+
+      document.getElementById('btn-fx-flash').addEventListener('click', () => {
+        state.screenFx = { type: 'flash', seq: Date.now() };
+        broadcastState();
+      });
+
+      const toggleDialogue = () => {
+        state.dialogueVisible = !state.dialogueVisible;
+        broadcastState();
+      };
+      document.getElementById('btn-toggle-dialogue').addEventListener('click', toggleDialogue);
+      document.getElementById('btn-cg-toggle-dialogue').addEventListener('click', toggleDialogue);
+
+      const stopCg = () => {
+        state.activeCgId = null;
+        state.dialogueVisible = true;
+        renderCgGrid();
+        broadcastState();
+      };
+      document.getElementById('btn-stop-cg').addEventListener('click', stopCg);
+      document.getElementById('btn-quick-clear-cg').addEventListener('click', stopCg);
+
+      // 전역 표정 효과 변경
       document.getElementById('global-char-effect').addEventListener('change', (e) => {
         state.globalCharEffect = e.target.value;
         broadcastState();
       });
+
+      // 대사 입력 & Ctrl+V 이미지 붙여넣기 & 단축키
       const dialogueInput = document.getElementById('dialogue-input');
+      document.getElementById('btn-send-dialogue').addEventListener('click', sendDialogue);
       dialogueInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
@@ -1788,217 +2670,249 @@
         }
       });
 
-      // 대사 입력창에서 Ctrl+V로 이미지 바로 중앙 삽입
       dialogueInput.addEventListener('paste', async (e) => {
-        const items = e.clipboardData?.items;
+        const items = e.clipboardData && e.clipboardData.items;
         if (!items) return;
         for (const item of items) {
-          if (item.type.startsWith('image/')) {
-            e.preventDefault();
+          if (item.type && item.type.startsWith('image/')) {
             const file = item.getAsFile();
             if (file) {
-              const dataUrl = await readFileAsDataUrl(file);
-              setCenterImage(dataUrl);
+              e.preventDefault();
+              try {
+                const compressed = await compressImageFile(file, 960, 720, 0.8);
+                state.centerImage = compressed;
+                broadcastState();
+                showToast('클립보드 이미지를 화면 중앙에 띄웠습니다!', 'success');
+              } catch (err) {
+                showToast('이미지 붙여넣기에 실패했습니다.', 'error');
+              }
+              break;
             }
-            break;
           }
         }
       });
 
-      // 전역 화자 전환 단축키 (Alt+0 ~ Alt+5)
       window.addEventListener('keydown', (e) => {
-        if (isPlayerMode || !e.altKey) return;
-        if (e.key === '0') {
+        if (currentView !== 'operator') return;
+        if (e.altKey && e.key >= '0' && e.key <= '5') {
           e.preventDefault();
-          selectSpeaker(null);
-        } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
-          const idx = parseInt(e.key, 10) - 1;
-          if (state.activeCharIds[idx]) {
-            e.preventDefault();
-            selectSpeaker(state.activeCharIds[idx]);
+          const num = parseInt(e.key, 10);
+          if (num === 0) {
+            state.speakerId = null;
+          } else {
+            const targetId = state.stageCharIds[num - 1];
+            if (targetId) state.speakerId = targetId;
           }
+          renderQuickSpeakerBar();
+          renderQuickExpressionBar();
+          renderCharacterList();
+          broadcastState();
         }
       });
 
-      // 중앙 이미지 업로드 / URL / 끄기
+      // 중앙 이미지 삽입
       document.getElementById('center-img-file').addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
+        const file = e.target.files && e.target.files[0];
         if (!file) return;
-        const dataUrl = await readFileAsDataUrl(file);
-        setCenterImage(dataUrl);
+        try {
+          state.centerImage = await compressImageFile(file, 960, 720, 0.8);
+          broadcastState();
+          showToast('중앙 이미지를 띄웠습니다!', 'success');
+        } catch (err) {
+          showToast('이미지 업로드 실패', 'error');
+        }
         e.target.value = '';
       });
-      document.getElementById('btn-center-img-url').onclick = () => {
-        const input = document.getElementById('center-img-url');
-        const url = input.value.trim();
-        if (!url) return showToast('이미지 URL을 입력해주세요.', 'error');
-        setCenterImage(url);
-        input.value = '';
-      };
-      document.getElementById('btn-clear-center-img').onclick = () => setCenterImage(null);
 
-      // 화면 효과 버튼
-      document.getElementById('btn-fx-shake').onclick = () => broadcastEffect('shake');
-      document.getElementById('btn-fx-flash').onclick = () => broadcastEffect('flash');
-      document.getElementById('btn-toggle-dialogue').onclick = toggleDialogueVisibility;
-      document.getElementById('btn-cg-toggle-dialogue').onclick = toggleDialogueVisibility;
-      document.getElementById('btn-quick-clear-cg').onclick = stopCg;
+      document.getElementById('btn-center-img-url').addEventListener('click', () => {
+        const urlInput = document.getElementById('center-img-url');
+        const url = urlInput.value.trim();
+        if (!url) return;
+        state.centerImage = url;
+        urlInput.value = '';
+        broadcastState();
+      });
+
+      document.getElementById('btn-clear-center-img').addEventListener('click', () => {
+        state.centerImage = null;
+        broadcastState();
+      });
 
       // 우측 패널 탭 전환
       document.querySelectorAll('.panel-tab-btn').forEach(btn => {
-        btn.onclick = () => {
-          const target = btn.dataset.tab;
+        btn.addEventListener('click', () => {
+          const tab = btn.getAttribute('data-tab');
           document.querySelectorAll('.panel-tab-btn').forEach(b => {
             b.className = 'panel-tab-btn py-2 rounded-xl text-xs font-bold transition bg-zinc-800/70 text-zinc-400 hover:text-zinc-200';
           });
           btn.className = 'panel-tab-btn active-tab py-2 rounded-xl text-xs font-bold transition bg-indigo-600 text-white shadow';
 
           document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.add('hidden'));
-          document.getElementById(`tab-${target}`).classList.remove('hidden');
-        };
+          const activePane = document.getElementById(`tab-${tab}`);
+          if (activePane) activePane.classList.remove('hidden');
+        });
       });
 
       // 전원 퇴장
-      document.getElementById('btn-clear-stage-chars').onclick = () => {
-        state.activeCharIds = [];
+      document.getElementById('btn-clear-stage-chars').addEventListener('click', () => {
+        state.stageCharIds = [];
         state.speakerId = null;
-        renderStage(true);
-        renderOperatorPanels();
+        renderQuickSpeakerBar();
+        renderQuickExpressionBar();
+        renderCharacterList();
         broadcastState();
-      };
+      });
 
       // 새 등장인물 추가
       document.getElementById('new-char-file').addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
+        const file = e.target.files && e.target.files[0];
         if (!file) return;
-        pendingCharFileUrl = await readFileAsDataUrl(file);
-        document.getElementById('new-char-file-name').textContent = `선택됨: ${file.name}`;
+        try {
+          pendingCharFileUrl = await compressImageFile(file, 720, 960, 0.82);
+          document.getElementById('new-char-file-name').textContent = `압축 완료: ${file.name}`;
+        } catch (err) {
+          showToast('이미지 처리 실패', 'error');
+        }
       });
-      document.getElementById('btn-add-char').onclick = () => {
-        const name = document.getElementById('new-char-name').value.trim();
-        const color = document.getElementById('new-char-color').value || '#6366f1';
-        const url = pendingCharFileUrl || document.getElementById('new-char-url').value.trim();
-        if (!name) return showToast('캐릭터 이름을 입력해주세요.', 'error');
-        if (!url) return showToast('스탠딩 이미지 URL 또는 파일을 선택해주세요.', 'error');
 
-        const now = Date.now();
-        const defaultExpId = `exp-default-${now}`;
-        const newChar = {
-          id: `char-${now}`,
+      document.getElementById('btn-add-char').addEventListener('click', () => {
+        const nameEl = document.getElementById('new-char-name');
+        const colorEl = document.getElementById('new-char-color');
+        const urlEl = document.getElementById('new-char-url');
+        const name = nameEl.value.trim();
+        const url = pendingCharFileUrl || urlEl.value.trim();
+        if (!name || !url) {
+          showToast('인물 이름과 이미지를 입력해 주세요.', 'error');
+          return;
+        }
+        const newId = 'char-' + Date.now();
+        state.characters.push({
+          id: newId,
           name,
-          color,
-          currentExpressionId: defaultExpId,
-          expressions: [
-            { id: defaultExpId, name: '기본', url, effect: 'default' }
-          ]
-        };
-        state.characters.push(newChar);
-        state.activeCharIds.push(newChar.id);
-        expandedCharId = newChar.id;
-
-        document.getElementById('new-char-name').value = '';
-        document.getElementById('new-char-url').value = '';
-        document.getElementById('new-char-file-name').textContent = '배경이 투명한 PNG를 권장합니다';
+          color: colorEl.value || '#10b981',
+          activeExpressionId: 'expr-default',
+          expressions: [{ id: 'expr-default', name: '기본', url, effect: '' }]
+        });
+        nameEl.value = '';
+        urlEl.value = '';
         pendingCharFileUrl = '';
-
-        renderStage(true);
-        renderOperatorPanels();
+        document.getElementById('new-char-file-name').textContent = '배경이 투명한 PNG를 권장합니다';
+        renderCharacterList();
         broadcastState();
-        showToast(`[${name}] 캐릭터가 등록되어 무대에 배치되었습니다.`, 'success');
-      };
+        showToast(`[${name}] 캐릭터가 등록되었습니다!`, 'success');
+      });
 
       // 새 배경 추가
       document.getElementById('new-bg-file').addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
+        const file = e.target.files && e.target.files[0];
         if (!file) return;
-        pendingBgFileUrl = await readFileAsDataUrl(file);
-        document.getElementById('new-bg-file-name').textContent = `선택됨: ${file.name}`;
+        try {
+          pendingBgFileUrl = await compressImageFile(file, 1280, 720, 0.78);
+          document.getElementById('new-bg-file-name').textContent = `압축 완료: ${file.name}`;
+        } catch (err) {
+          showToast('배경 이미지 처리 실패', 'error');
+        }
       });
-      document.getElementById('btn-add-bg').onclick = () => {
-        const name = document.getElementById('new-bg-name').value.trim() || '커스텀 배경';
-        const url = pendingBgFileUrl || document.getElementById('new-bg-url').value.trim();
-        if (!url) return showToast('배경 이미지 URL 또는 파일을 선택해주세요.', 'error');
 
-        const newBg = { id: 'bg-' + Date.now(), name, url };
-        state.backgrounds.push(newBg);
-        state.currentBgId = newBg.id;
-
-        document.getElementById('new-bg-name').value = '';
-        document.getElementById('new-bg-url').value = '';
-        document.getElementById('new-bg-file-name').textContent = '16:9 비율 이미지 권장';
+      document.getElementById('btn-add-bg').addEventListener('click', () => {
+        const nameEl = document.getElementById('new-bg-name');
+        const urlEl = document.getElementById('new-bg-url');
+        const name = nameEl.value.trim();
+        const url = pendingBgFileUrl || urlEl.value.trim();
+        if (!name || !url) {
+          showToast('배경 이름과 이미지를 입력해 주세요.', 'error');
+          return;
+        }
+        state.backgrounds.push({ id: 'bg-' + Date.now(), name, url });
+        nameEl.value = '';
+        urlEl.value = '';
         pendingBgFileUrl = '';
-
-        renderStage(true);
+        document.getElementById('new-bg-file-name').textContent = '16:9 비율 이미지 권장';
         renderBackgroundGrid();
         broadcastState();
-        showToast(`배경 [${name}]이(가) 적용되었습니다.`, 'success');
-      };
-
-      // 새 CG 추가 & 종료
-      document.getElementById('btn-stop-cg').onclick = stopCg;
-      document.getElementById('new-cg-file').addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        pendingCgFileUrl = await readFileAsDataUrl(file);
-        document.getElementById('new-cg-file-name').textContent = `선택됨: ${file.name}`;
+        showToast(`[${name}] 배경이 등록되었습니다!`, 'success');
       });
-      document.getElementById('btn-add-cg').onclick = () => {
-        const name = document.getElementById('new-cg-name').value.trim() || '이벤트 CG';
-        const url = pendingCgFileUrl || document.getElementById('new-cg-url').value.trim();
-        if (!url) return showToast('CG 이미지 URL 또는 파일을 선택해주세요.', 'error');
 
-        const newCg = { id: 'cg-' + Date.now(), name, url };
-        state.cgs.push(newCg);
+      // 새 CG 추가
+      document.getElementById('new-cg-file').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          pendingCgFileUrl = await compressImageFile(file, 1280, 720, 0.8);
+          document.getElementById('new-cg-file-name').textContent = `압축 완료: ${file.name}`;
+        } catch (err) {
+          showToast('CG 이미지 처리 실패', 'error');
+        }
+      });
 
-        document.getElementById('new-cg-name').value = '';
-        document.getElementById('new-cg-url').value = '';
-        document.getElementById('new-cg-file-name').textContent = '16:9 고화질 이미지 권장';
+      document.getElementById('btn-add-cg').addEventListener('click', () => {
+        const nameEl = document.getElementById('new-cg-name');
+        const urlEl = document.getElementById('new-cg-url');
+        const name = nameEl.value.trim();
+        const url = pendingCgFileUrl || urlEl.value.trim();
+        if (!name || !url) {
+          showToast('CG 이름과 이미지를 입력해 주세요.', 'error');
+          return;
+        }
+        state.cgs.push({ id: 'cg-' + Date.now(), name, url });
+        nameEl.value = '';
+        urlEl.value = '';
         pendingCgFileUrl = '';
-
+        document.getElementById('new-cg-file-name').textContent = '16:9 고화질 이미지 권장';
         renderCgGrid();
         broadcastState();
-        showToast(`CG 프리셋 [${name}]이(가) 등록되었습니다.`, 'success');
-      };
-
-      // 플레이어 새 탭으로 열기 & 현재 창 전환
-      document.getElementById('btn-open-player-tab').onclick = () => {
-        const baseUrl = window.location.href.split('?')[0].split('#')[0];
-        window.open(`${baseUrl}?mode=player`, '_blank');
-        showToast('플레이어 전용 탭을 열었습니다. 조작자 화면과 실시간 동기화됩니다.', 'info');
-      };
-
-      document.getElementById('btn-switch-player-inline').onclick = () => {
-        isPlayerMode = true;
-        mountStage();
-      };
-
-      document.getElementById('exit-player-mode-btn').onclick = () => {
-        isPlayerMode = false;
-        mountStage();
-        renderOperatorPanels();
-      };
-
-      // 백로그 모달
-      document.getElementById('btn-open-backlog').onclick = openBacklog;
-      document.getElementById('player-open-backlog').onclick = openBacklog;
-      document.getElementById('close-backlog-btn').onclick = () => {
-        const modal = document.getElementById('backlog-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      };
+        showToast(`[${name}] 이벤트 CG가 등록되었습니다!`, 'success');
+      });
     }
 
-    // 앱 시작
-    window.addEventListener('DOMContentLoaded', () => {
-      bindEvents();
-      mountStage();
-      if (isPlayerMode) {
-        // 플레이어 탭이 열리면 조작자 탭에 현재 상태 동기화 요청
-        channel.postMessage({ type: 'REQUEST_SYNC' });
-      } else {
-        renderOperatorPanels();
+    // -------------------------------------------------------------------------
+    // 9. 앱 부팅 (URL 초대 링크 자동 입장 지원)
+    // -------------------------------------------------------------------------
+    async function bootstrapApp() {
+      bindAllEvents();
+      await initCloudBackend();
+
+      const params = new URLSearchParams(window.location.search);
+      const urlMode = params.get('mode');
+      const urlRoomId = params.get('roomId');
+
+      const existingSession = loadSession();
+
+      // 초대 링크(?mode=player&roomId=...)로 접속한 경우 바로 플레이어 입장
+      if (urlMode === 'player' && urlRoomId) {
+        if (!existingSession) {
+          const guestNum = Math.floor(1000 + Math.random() * 9000);
+          saveSession({ username: `player_${guestNum}`, nickname: `플레이어_${guestNum}` });
+        }
+
+        // 로컬 또는 클라우드에서 방 정보 찾기
+        let targetRoom = loadLocalRooms().find(r => r.id === urlRoomId);
+        if (!targetRoom && cloudEnabled && db) {
+          try {
+            const snap = await getDocs(getRoomsCollectionRef());
+            snap.forEach(docSnap => {
+              if (docSnap.id === urlRoomId) {
+                targetRoom = { id: docSnap.id, ...docSnap.data() };
+              }
+            });
+          } catch (e) {}
+        }
+
+        if (!targetRoom) {
+          targetRoom = { id: urlRoomId, title: `방 ${urlRoomId}`, stateJson: null };
+        }
+        enterRoom(targetRoom, 'player');
+        return;
       }
-    });
+
+      if (existingSession) {
+        setView('lobby');
+      } else {
+        setView('login');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', bootstrapApp);
   </script>
 </body>
 </html>
