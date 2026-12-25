@@ -387,6 +387,26 @@
     </div>
   </div>
 
+  <!-- 방 삭제 확인 모달 (방장 본인 전용) -->
+  <div id="delete-room-modal" class="fixed inset-0 z-[96] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700/80 rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
+        <h3 class="font-bold text-sm text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+          방 삭제 확인
+        </h3>
+        <button id="close-delete-room-btn" class="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-300 transition">닫기</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p id="delete-room-label" class="text-xs text-zinc-300 leading-relaxed">정말로 이 방을 삭제하시겠습니까? 삭제된 방의 데이터는 복구할 수 없습니다.</p>
+        <div class="flex justify-end gap-2">
+          <button id="cancel-delete-room-btn" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 transition">취소</button>
+          <button id="confirm-delete-room-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition">삭제하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 로그인 화면 ==================== -->
   <div id="login-view-root" class="min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-950/40 via-zinc-950 to-zinc-950">
     <div class="w-full max-w-md bg-zinc-900/90 backdrop-blur-xl border border-zinc-800 rounded-3xl p-7 shadow-2xl space-y-6">
@@ -884,19 +904,20 @@
     let broadcastChannel = null;
 
     let pendingMasterRoom = null;
+    let pendingDeleteRoomId = null;
     let expandedCharExprId = null;
     let pendingCharFileUrl = '';
     let pendingBgFileUrl = '';
     let pendingCgFileUrl = '';
+    let authMode = 'login'; // 'login' | 'signup'
 
     let typewriterTimer = null;
-    let lastRenderedDialogueKey = '';
-    let lastPlayedFxId = 0;
-    let lastPlayedCharFxMap = {};
-    let cloudSyncDebounceTimer = null;
+    let lastRenderedSeq = -1;
+    let lastScreenFxSeq = -1;
+    let lastCharFxSeq = -1;
 
     // -------------------------------------------------------------------------
-    // 1. 표정 효과 옵션 & 초기 빈 게임 상태 생성
+    // 1. 캐릭터 표정 효과 옵션 & 초기 빈 게임 상태
     // -------------------------------------------------------------------------
     const CHAR_EFFECT_OPTIONS = [
       { value: '', label: '기본 효과 따름' },
@@ -911,76 +932,50 @@
 
     function createDefaultGameState() {
       return {
-        backgrounds: [],
-        currentBgId: null,
         characters: [],
+        backgrounds: [],
+        cgs: [],
         stageCharIds: [],
+        activeBgId: null,
+        activeCgId: null,
         speakerId: null,
         dialogueText: '',
         dialogueSeq: 0,
         dialogueVisible: true,
         centerImage: null,
-        cgs: [],
-        activeCgId: null,
+        backlog: [],
         globalCharEffect: 'fade',
-        charFxTrigger: {}, // { [charId]: { effect: 'shake', seq: 123 } }
-        screenFx: { type: null, seq: 0 },
-        backlog: []
+        charFx: null,
+        screenFx: null
       };
     }
 
     let state = createDefaultGameState();
 
     // -------------------------------------------------------------------------
-    // 2. 유틸리티 함수 (토스트, 클립보드 복사, 이미지 압축, 표정 URL)
+    // 2. 유틸리티 함수 (토스트, HTML 이스케이프, 클립보드, 이미지 압축)
     // -------------------------------------------------------------------------
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
       if (!container) return;
       const el = document.createElement('div');
-      const colorMap = {
-        info: 'bg-zinc-900/95 border-zinc-700 text-zinc-100',
-        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
-        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200'
-      };
-      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-2xl backdrop-blur transition-all duration-300 ${colorMap[type] || colorMap.info}`;
+      const colorClass =
+        type === 'success' ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100' :
+        type === 'error' ? 'bg-rose-950/95 border-rose-500/50 text-rose-100' :
+        'bg-zinc-900/95 border-zinc-700 text-zinc-100';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colorClass}`;
       el.textContent = message;
       container.appendChild(el);
       setTimeout(() => {
         el.style.opacity = '0';
         el.style.transform = 'translateY(-6px)';
         setTimeout(() => el.remove(), 300);
-      }, 2600);
-    }
-
-    function copyTextFallback(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
-      let ok = false;
-      try {
-        ok = document.execCommand('copy');
-      } catch (e) {
-        ok = false;
-      }
-      document.body.removeChild(ta);
-      return ok;
-    }
-
-    function getCharacterCurrentUrl(char) {
-      if (!char) return '';
-      if (Array.isArray(char.expressions) && char.expressions.length > 0) {
-        const found = char.expressions.find(e => e.id === char.activeExpressionId) || char.expressions[0];
-        return found.url || '';
-      }
-      return char.url || '';
+      }, 2800);
     }
 
     function escapeHtml(str) {
-      return String(str || '')
+      if (str === null || str === undefined) return '';
+      return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -988,21 +983,34 @@
         .replace(/'/g, '&#39;');
     }
 
-    /**
-     * Firestore 1MB 문서 제한을 초과하지 않도록 업로드 이미지를 자동 리사이징 & WebP 압축
-     */
-    function compressImageFile(file, maxWidth = 960, maxHeight = 960, quality = 0.8) {
+    function copyTextFallback(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function compressImageFile(file, maxWidth = 1024, maxHeight = 1024, quality = 0.8) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onerror = () => reject(new Error('파일을 읽지 못했습니다.'));
+        reader.onerror = () => reject(new Error('파일 읽기 실패'));
         reader.onload = () => {
           const img = new Image();
-          img.onerror = () => resolve(reader.result);
+          img.onerror = () => reject(new Error('이미지 디코딩 실패'));
           img.onload = () => {
             let { width, height } = img;
             const ratio = Math.min(maxWidth / width, maxHeight / height, 1);
-            width = Math.max(1, Math.round(width * ratio));
-            height = Math.max(1, Math.round(height * ratio));
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
 
             const canvas = document.createElement('canvas');
             canvas.width = width;
@@ -1013,7 +1021,8 @@
 
             let dataUrl = canvas.toDataURL('image/webp', quality);
             if (!dataUrl || !dataUrl.startsWith('data:image/webp')) {
-              dataUrl = canvas.toDataURL('image/png');
+              const isPng = file.type === 'image/png';
+              dataUrl = canvas.toDataURL(isPng ? 'image/png' : 'image/jpeg', quality);
             }
             resolve(dataUrl);
           };
@@ -1023,33 +1032,63 @@
       });
     }
 
-    // -------------------------------------------------------------------------
-    // 3. Firebase 클라우드 연결 & 상태 표시
-    // -------------------------------------------------------------------------
-    function updateCloudStatusIndicators() {
-      const loginStatus = document.getElementById('login-cloud-status');
-      const lobbyBadge = document.getElementById('lobby-sync-mode-badge');
-      const fbDot = document.getElementById('fb-modal-dot');
-
-      if (cloudEnabled) {
-        if (loginStatus) {
-          loginStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Firebase 온라인 멀티 연결됨`;
-        }
-        if (lobbyBadge) {
-          lobbyBadge.textContent = 'Firebase 온라인 실시간 동기화 활성';
-          lobbyBadge.className = 'text-[11px] text-emerald-400 font-semibold';
-        }
-        if (fbDot) fbDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-      } else {
-        if (loginStatus) {
-          loginStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> 로컬 모드 (같은 브라우저 탭 동기화)`;
-        }
-        if (lobbyBadge) {
-          lobbyBadge.textContent = '로컬 모드 (브라우저 내 방 저장)';
-          lobbyBadge.className = 'text-[11px] text-amber-400 font-medium';
-        }
-        if (fbDot) fbDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+    function getCharacterCurrentUrl(char) {
+      if (!char) return '';
+      if (Array.isArray(char.expressions) && char.expressions.length > 0) {
+        const active = char.expressions.find(ex => ex.id === char.activeExpressionId) || char.expressions[0];
+        return active ? active.url : '';
       }
+      return char.url || '';
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. 로컬 저장소 & Firebase 클라우드 백엔드 초기화
+    // -------------------------------------------------------------------------
+    function loadAccounts() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_ACCOUNTS_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function saveAccounts(accounts) {
+      try {
+        localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(accounts));
+      } catch {}
+    }
+
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(LOCAL_SESSION_KEY);
+        if (!raw) return null;
+        currentUser = JSON.parse(raw);
+        return currentUser;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveSession(user) {
+      currentUser = user;
+      try {
+        if (user) localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(user));
+        else localStorage.removeItem(LOCAL_SESSION_KEY);
+      } catch {}
+    }
+
+    function loadLocalRooms() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_ROOMS_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalRooms(rooms) {
+      try {
+        localStorage.setItem(LOCAL_ROOMS_KEY, JSON.stringify(rooms));
+      } catch {}
     }
 
     function getRoomsCollectionRef() {
@@ -1060,156 +1099,131 @@
       return doc(db, 'artifacts', APP_ARTIFACT_ID, 'public', 'data', 'rooms', roomId);
     }
 
-    async function initCloudBackend(overrideConfig = null) {
-      try {
-        let savedCustom = null;
+    function updateLobbySyncBadge() {
+      const badge = document.getElementById('lobby-sync-mode-badge');
+      if (!badge) return;
+      if (cloudEnabled) {
+        badge.textContent = '온라인 실시간 멀티 동기화 활성';
+        badge.className = 'text-[11px] text-emerald-400 font-medium';
+      } else {
+        badge.textContent = '로컬 브라우저 동기화 모드';
+        badge.className = 'text-[11px] text-zinc-500';
+      }
+    }
+
+    async function initCloudBackend() {
+      let config = CUSTOM_FIREBASE_CONFIG;
+      if (!config) {
         try {
-          const raw = localStorage.getItem(LOCAL_CUSTOM_FB_KEY);
-          if (raw) savedCustom = JSON.parse(raw);
-        } catch (e) {}
+          const saved = localStorage.getItem(LOCAL_CUSTOM_FB_KEY);
+          if (saved) config = JSON.parse(saved);
+        } catch {}
+      }
+      if (!config && typeof __firebase_config !== 'undefined') {
+        try {
+          config = JSON.parse(__firebase_config);
+        } catch {}
+      }
 
-        let firebaseConfig = overrideConfig || savedCustom || CUSTOM_FIREBASE_CONFIG;
-        const isCustomProject = Boolean(firebaseConfig);
+      if (!config || !config.apiKey || !config.projectId) {
+        cloudEnabled = false;
+        updateLobbySyncBadge();
+        return;
+      }
 
-        if (!firebaseConfig && typeof __firebase_config !== 'undefined' && __firebase_config) {
-          firebaseConfig = typeof __firebase_config === 'string'
-            ? JSON.parse(__firebase_config)
-            : __firebase_config;
-        }
-        if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
-          cloudEnabled = false;
-          updateCloudStatusIndicators();
-          return false;
-        }
-
-        const appName = overrideConfig ? `vn-studio-custom-${++firebaseAppCounter}` : undefined;
-        const app = appName ? initializeApp(firebaseConfig, appName) : initializeApp(firebaseConfig);
+      try {
+        firebaseAppCounter++;
+        const app = initializeApp(config, `vn-app-${firebaseAppCounter}`);
         auth = getAuth(app);
         db = getFirestore(app);
 
-        if (!isCustomProject && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           const cred = await signInWithCustomToken(auth, __initial_auth_token);
           firebaseUser = cred.user;
         } else {
           const cred = await signInAnonymously(auth);
           firebaseUser = cred.user;
         }
-        cloudEnabled = Boolean(firebaseUser && db);
-        updateCloudStatusIndicators();
-        return cloudEnabled;
+        cloudEnabled = true;
       } catch (err) {
-        console.warn('Firebase 연결 실패 (로컬 모드로 전환):', err);
+        console.warn('Firebase 초기화 실패 (로컬 모드로 동작):', err);
         cloudEnabled = false;
-        updateCloudStatusIndicators();
-        return false;
       }
+      updateLobbySyncBadge();
     }
 
     // -------------------------------------------------------------------------
-    // 4. 로그인 / 회원가입 / 세션 관리
+    // 4. 화면 전환 (Login / Lobby / Operator / Player)
     // -------------------------------------------------------------------------
-    let authMode = 'login'; // 'login' | 'signup'
-
-    function loadLocalAccounts() {
-      try {
-        return JSON.parse(localStorage.getItem(LOCAL_ACCOUNTS_KEY) || '{}');
-      } catch (e) {
-        return {};
-      }
-    }
-
-    function saveLocalAccounts(accounts) {
-      localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(accounts));
-    }
-
-    function saveSession(user) {
-      currentUser = user;
-      localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(user));
+    function updateUserHeader() {
       const nameEl = document.getElementById('lobby-user-name');
       const idEl = document.getElementById('lobby-user-id');
-      if (nameEl) nameEl.textContent = user.nickname || user.username;
-      if (idEl) idEl.textContent = `ID: ${user.username}`;
+      if (!currentUser) return;
+      if (nameEl) nameEl.textContent = currentUser.nickname || currentUser.username;
+      if (idEl) idEl.textContent = `ID: ${currentUser.username}`;
     }
 
-    function loadSession() {
-      try {
-        const raw = localStorage.getItem(LOCAL_SESSION_KEY);
-        if (raw) {
-          const user = JSON.parse(raw);
-          if (user && user.username) {
-            saveSession(user);
-            return user;
-          }
-        }
-      } catch (e) {}
-      return null;
+    function mountStageTo(containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+      const tpl = document.getElementById('vn-stage-template');
+      if (tpl) {
+        container.appendChild(tpl.content.cloneNode(true));
+      }
     }
 
     function setView(viewName) {
       currentView = viewName;
       const loginRoot = document.getElementById('login-view-root');
       const lobbyRoot = document.getElementById('lobby-view-root');
-      const opRoot = document.getElementById('operator-mode-root');
-      const plRoot = document.getElementById('player-mode-root');
+      const operatorRoot = document.getElementById('operator-mode-root');
+      const playerRoot = document.getElementById('player-mode-root');
 
-      loginRoot.classList.add('hidden');
-      lobbyRoot.classList.add('hidden');
-      lobbyRoot.classList.remove('flex');
-      opRoot.classList.add('hidden');
-      opRoot.classList.remove('flex');
-      plRoot.classList.add('hidden');
+      [loginRoot, lobbyRoot, operatorRoot, playerRoot].forEach(el => {
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      });
 
       if (viewName === 'login') {
         loginRoot.classList.remove('hidden');
+        loginRoot.classList.add('flex');
       } else if (viewName === 'lobby') {
         lobbyRoot.classList.remove('hidden');
         lobbyRoot.classList.add('flex');
-        subscribeRoomsList();
+        updateUserHeader();
+        subscribeLobbyRooms();
       } else if (viewName === 'operator') {
-        opRoot.classList.remove('hidden');
-        opRoot.classList.add('flex');
+        operatorRoot.classList.remove('hidden');
+        operatorRoot.classList.add('flex');
         mountStageTo('operator-stage-mount');
-        renderAllOperatorPanels();
-        renderStage();
+        lastRenderedSeq = -1;
+        renderOperatorUI();
+        renderStage(false);
       } else if (viewName === 'player') {
-        plRoot.classList.remove('hidden');
+        playerRoot.classList.remove('hidden');
+        playerRoot.classList.add('flex');
         mountStageTo('player-stage-mount');
-        renderStage();
+        lastRenderedSeq = -1;
+        renderStage(false);
       }
     }
 
     // -------------------------------------------------------------------------
-    // 5. 방 목록 관리 & 실시간 동기화 (Firestore + 로컬 BroadcastChannel)
+    // 5. 로비 방 목록 구독, 생성, 소유권 확인, 삭제 및 입장
     // -------------------------------------------------------------------------
-    function loadLocalRooms() {
-      try {
-        return JSON.parse(localStorage.getItem(LOCAL_ROOMS_KEY) || '[]');
-      } catch (e) {
-        return [];
-      }
-    }
-
-    function saveLocalRooms(list) {
-      try {
-        localStorage.setItem(LOCAL_ROOMS_KEY, JSON.stringify(list));
-      } catch (e) {
-        console.warn('로컬 저장소 용량 부족:', e);
-      }
-    }
-
-    function subscribeRoomsList() {
+    function subscribeLobbyRooms() {
       if (unsubRooms) {
         unsubRooms();
         unsubRooms = null;
       }
-
       if (cloudEnabled && db) {
         try {
-          unsubRooms = onSnapshot(getRoomsCollectionRef(), (snap) => {
+          unsubRooms = onSnapshot(getRoomsCollectionRef(), (snapshot) => {
             const list = [];
-            snap.forEach((docSnap) => {
-              const d = docSnap.data();
-              if (d) list.push({ id: docSnap.id, ...d });
+            snapshot.forEach(docSnap => {
+              list.push({ id: docSnap.id, ...docSnap.data() });
             });
             list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
             roomsList = list;
@@ -1221,62 +1235,106 @@
           });
           return;
         } catch (err) {
-          console.warn('방 목록 Firestore 연결 실패:', err);
+          console.warn('방 목록 리스너 실패:', err);
         }
       }
-
       roomsList = loadLocalRooms();
       renderLobbyRooms();
     }
 
+    /**
+     * 현재 로그인한 사용자가 해당 방의 생성자(방장)인지 엄격하게 검증
+     * - 계정 아이디(hostUsername) 일치 확인
+     * - 온라인 방의 경우 Firebase 익명 UID(hostUid)까지 교차 확인하여 타 기기 사칭 방지
+     */
+    function isRoomOwner(room) {
+      if (!room || !currentUser || !currentUser.username) return false;
+      if (room.hostUsername !== currentUser.username) return false;
+      if (room.hostUid && firebaseUser && firebaseUser.uid && room.hostUid !== firebaseUser.uid) {
+        return false;
+      }
+      return true;
+    }
+
+    function openDeleteRoomModal(room) {
+      if (!isRoomOwner(room)) {
+        showToast('자신이 만든 방만 삭제할 수 있습니다.', 'error');
+        return;
+      }
+      pendingDeleteRoomId = room.id;
+      const modal = document.getElementById('delete-room-modal');
+      const label = document.getElementById('delete-room-label');
+      if (label) {
+        label.textContent = `[${room.title}] 방을 정말 삭제하시겠습니까? 삭제된 방은 복구할 수 없습니다.`;
+      }
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeDeleteRoomModal() {
+      const modal = document.getElementById('delete-room-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      pendingDeleteRoomId = null;
+    }
+
     function renderLobbyRooms() {
       const grid = document.getElementById('lobby-room-grid');
-      const countBadge = document.getElementById('lobby-room-count');
-      const query = (document.getElementById('lobby-search-input')?.value || '').trim().toLowerCase();
+      const countEl = document.getElementById('lobby-room-count');
+      const searchInput = document.getElementById('lobby-search-input');
+      if (!grid) return;
 
+      const keyword = (searchInput ? searchInput.value : '').trim().toLowerCase();
       const filtered = roomsList.filter(r => {
-        if (!query) return true;
-        return (r.title || '').toLowerCase().includes(query) ||
-               (r.id || '').toLowerCase().includes(query) ||
-               (r.hostName || '').toLowerCase().includes(query);
+        if (!keyword) return true;
+        return (r.title || '').toLowerCase().includes(keyword) ||
+               (r.id || '').toLowerCase().includes(keyword) ||
+               (r.description || '').toLowerCase().includes(keyword);
       });
 
-      if (countBadge) countBadge.textContent = String(filtered.length);
-      if (!grid) return;
+      if (countEl) countEl.textContent = String(filtered.length);
 
       if (filtered.length === 0) {
         grid.innerHTML = `
           <div class="col-span-full py-16 text-center bg-zinc-900/50 border border-dashed border-zinc-800 rounded-2xl space-y-2">
-            <p class="text-sm font-semibold text-zinc-300">아직 생성된 방이 없습니다</p>
-            <p class="text-xs text-zinc-500">우측 상단의 [+ 새 방 만들기] 버튼으로 첫 번째 미연시 방을 만들어 보세요!</p>
+            <p class="text-sm font-semibold text-zinc-300">아직 열려 있는 방이 없습니다</p>
+            <p class="text-xs text-zinc-500">우측 상단의 [+ 새 방 만들기] 버튼을 눌러 첫 미연시 방을 만들어 보세요!</p>
           </div>
         `;
         return;
       }
 
       grid.innerHTML = filtered.map(room => {
-        const isCreator = currentUser && room.hostUsername === currentUser.username;
+        const isCreator = isRoomOwner(room);
         return `
           <div class="bg-zinc-900 border border-zinc-800 hover:border-zinc-700 rounded-2xl p-4 flex flex-col justify-between gap-4 shadow-lg transition">
             <div class="space-y-2">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                  <span class="inline-block px-2 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-indigo-300 mb-1">${escapeHtml(room.id)}</span>
+                  <div class="flex items-center gap-1.5 mb-1">
+                    <span class="inline-block px-2 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-indigo-300">${escapeHtml(room.id)}</span>
+                    ${isCreator ? '<span class="inline-block px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/30 text-[10px] font-bold text-indigo-300">내 방</span>' : ''}
+                  </div>
                   <h4 class="font-bold text-sm text-white truncate">${escapeHtml(room.title)}</h4>
                 </div>
                 ${isCreator ? `<button data-del-room="${escapeHtml(room.id)}" class="btn-del-room shrink-0 px-2 py-1 rounded-lg bg-zinc-800 hover:bg-rose-600/80 text-[10px] text-zinc-400 hover:text-white transition">삭제</button>` : ''}
               </div>
               <p class="text-xs text-zinc-400 line-clamp-2 min-h-[32px]">${escapeHtml(room.description || '실시간 미연시 스테이지 방입니다.')}</p>
               <div class="flex items-center justify-between text-[11px] text-zinc-500 pt-1">
-                <span>방장: <strong class="text-zinc-300">${escapeHtml(room.hostName || '익명')}</strong></span>
-                <span class="flex items-center gap-1 text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>LIVE</span>
+                <span>방장: <strong class="text-zinc-300">${escapeHtml(room.hostName || room.hostUsername || '알 수 없음')}</strong></span>
+                <span>마스터 잠금 🔒</span>
               </div>
             </div>
+
             <div class="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-800/80">
-              <button data-join-player="${escapeHtml(room.id)}" class="btn-join-player py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+              <button data-enter-player="${escapeHtml(room.id)}" class="btn-enter-player py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
                 플레이어 입장
               </button>
-              <button data-join-master="${escapeHtml(room.id)}" class="btn-join-master py-2 rounded-xl bg-zinc-800 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 text-xs font-bold transition">
+              <button data-enter-master="${escapeHtml(room.id)}" class="btn-enter-master py-2 rounded-xl bg-zinc-800 hover:bg-rose-600 text-zinc-200 hover:text-white text-xs font-bold border border-zinc-700 hover:border-rose-500 transition">
                 마스터 입장
               </button>
             </div>
@@ -1284,26 +1342,27 @@
         `;
       }).join('');
 
-      grid.querySelectorAll('.btn-join-player').forEach(btn => {
+      grid.querySelectorAll('.btn-enter-player').forEach(btn => {
         btn.addEventListener('click', () => {
-          const rid = btn.getAttribute('data-join-player');
+          const rid = btn.getAttribute('data-enter-player');
           const room = roomsList.find(r => r.id === rid);
           if (room) enterRoom(room, 'player');
         });
       });
 
-      grid.querySelectorAll('.btn-join-master').forEach(btn => {
+      grid.querySelectorAll('.btn-enter-master').forEach(btn => {
         btn.addEventListener('click', () => {
-          const rid = btn.getAttribute('data-join-master');
+          const rid = btn.getAttribute('data-enter-master');
           const room = roomsList.find(r => r.id === rid);
           if (room) openMasterPasswordModal(room);
         });
       });
 
       grid.querySelectorAll('.btn-del-room').forEach(btn => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => {
           const rid = btn.getAttribute('data-del-room');
-          await deleteRoomById(rid);
+          const room = roomsList.find(r => r.id === rid);
+          if (room) openDeleteRoomModal(room);
         });
       });
     }
@@ -1317,6 +1376,7 @@
         description: description.trim(),
         masterPassword: masterPassword,
         hostUsername: currentUser ? currentUser.username : 'guest',
+        hostUid: firebaseUser ? firebaseUser.uid : null,
         hostName: currentUser ? (currentUser.nickname || currentUser.username) : '게스트',
         createdAt: Date.now(),
         stateJson: JSON.stringify(initialState)
@@ -1325,26 +1385,31 @@
       if (cloudEnabled && db) {
         try {
           await setDoc(getRoomDocRef(roomId), roomObj);
-          showToast(`온라인 방 [${roomId}]이 생성되었습니다!`, 'success');
+          showToast(`[${roomObj.title}] 방이 생성되었습니다!`, 'success');
+          enterRoom(roomObj, 'operator');
+          return;
         } catch (err) {
-          console.error('Firestore 방 생성 오류:', err);
-          showToast('클라우드 저장 실패 — 로컬 방으로 생성합니다.', 'error');
-          const local = loadLocalRooms();
-          local.unshift(roomObj);
-          saveLocalRooms(local);
+          console.error('클라우드 방 생성 실패:', err);
+          showToast('온라인 저장 실패 - 로컬 방으로 생성합니다.', 'error');
         }
-      } else {
-        const local = loadLocalRooms();
-        local.unshift(roomObj);
-        saveLocalRooms(local);
-        roomsList = local;
-        showToast(`방 [${roomId}]이 생성되었습니다!`, 'success');
       }
 
+      const local = loadLocalRooms();
+      local.unshift(roomObj);
+      saveLocalRooms(local);
+      roomsList = local;
+      renderLobbyRooms();
+      showToast(`[${roomObj.title}] 방이 생성되었습니다!`, 'success');
       enterRoom(roomObj, 'operator');
     }
 
     async function deleteRoomById(roomId) {
+      const targetRoom = roomsList.find(r => r.id === roomId) || loadLocalRooms().find(r => r.id === roomId);
+      if (!isRoomOwner(targetRoom)) {
+        showToast('자신이 만든 방만 삭제할 수 있습니다.', 'error');
+        return;
+      }
+
       if (cloudEnabled && db) {
         try {
           await deleteDoc(getRoomDocRef(roomId));
@@ -1366,107 +1431,116 @@
       const modal = document.getElementById('master-pw-modal');
       const label = document.getElementById('master-pw-room-label');
       const input = document.getElementById('master-pw-input');
-      const errEl = document.getElementById('master-pw-error');
-
-      label.textContent = `[${room.title}] 방에 마스터로 입장하려면 비밀번호를 입력하세요.`;
-      input.value = '';
-      errEl.classList.add('hidden');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      setTimeout(() => input.focus(), 50);
+      const err = document.getElementById('master-pw-error');
+      if (label) label.textContent = `[${room.title}] 방의 마스터 비밀번호를 입력하세요.`;
+      if (input) input.value = '';
+      if (err) err.classList.add('hidden');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+      setTimeout(() => input && input.focus(), 50);
     }
 
     function closeMasterPasswordModal() {
       const modal = document.getElementById('master-pw-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
       pendingMasterRoom = null;
     }
 
-    function setupRoomSync(roomId, role) {
+    function submitMasterPw() {
+      if (!pendingMasterRoom) return;
+      const input = document.getElementById('master-pw-input');
+      const err = document.getElementById('master-pw-error');
+      const entered = input ? input.value : '';
+      if (entered === pendingMasterRoom.masterPassword) {
+        const room = pendingMasterRoom;
+        closeMasterPasswordModal();
+        enterRoom(room, 'operator');
+      } else {
+        if (err) err.classList.remove('hidden');
+      }
+    }
+
+    function enterRoom(room, mode) {
+      if (unsubRooms) {
+        unsubRooms();
+        unsubRooms = null;
+      }
       if (unsubCurrentRoom) {
         unsubCurrentRoom();
         unsubCurrentRoom = null;
       }
       if (broadcastChannel) {
-        broadcastChannel.close();
+        try { broadcastChannel.close(); } catch {}
         broadcastChannel = null;
       }
 
-      const syncDot = document.getElementById('sync-dot');
-      const syncText = document.getElementById('sync-text');
-
-      // 1) 같은 브라우저 탭 실시간 통신 (BroadcastChannel)
-      if ('BroadcastChannel' in window) {
-        broadcastChannel = new BroadcastChannel(`vn-live-studio-${roomId}`);
-        broadcastChannel.onmessage = (ev) => {
-          const msg = ev.data;
-          if (!msg) return;
-          if (msg.type === 'STATE_UPDATE' && currentView === 'player') {
-            state = msg.state;
-            renderStage();
-          } else if (msg.type === 'PLAYER_HELLO' && currentView === 'operator') {
-            if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-            if (syncText) syncText.textContent = '플레이어 연결됨';
-            broadcastChannel.postMessage({ type: 'STATE_UPDATE', state });
-          }
-        };
-        if (role === 'player') {
-          broadcastChannel.postMessage({ type: 'PLAYER_HELLO' });
-        }
-      }
-
-      // 2) Firebase Firestore 실시간 구독
-      if (cloudEnabled && db) {
-        if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-        if (syncText) syncText.textContent = 'Firebase 온라인 송출 중';
-
-        unsubCurrentRoom = onSnapshot(getRoomDocRef(roomId), (docSnap) => {
-          if (!docSnap.exists()) return;
-          const data = docSnap.data();
-          currentRoomMeta = { id: docSnap.id, ...data };
-          if (data.stateJson && currentView === 'player') {
-            try {
-              state = JSON.parse(data.stateJson);
-              renderStage();
-            } catch (e) {
-              console.warn('상태 파싱 오류:', e);
-            }
-          }
-        }, (err) => {
-          console.warn('방 실시간 구독 오류:', err);
-        });
-      } else {
-        if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        if (syncText) syncText.textContent = '로컬 탭 동기화 대기';
-      }
-    }
-
-    function enterRoom(room, role) {
       currentRoomId = room.id;
       currentRoomMeta = room;
 
-      if (room.stateJson) {
-        try {
-          state = JSON.parse(room.stateJson);
-        } catch (e) {
-          state = createDefaultGameState();
-        }
-      } else {
+      try {
+        state = room.stateJson ? { ...createDefaultGameState(), ...JSON.parse(room.stateJson) } : createDefaultGameState();
+      } catch {
         state = createDefaultGameState();
       }
 
-      const opTitle = document.getElementById('operator-room-title');
-      const opCode = document.getElementById('operator-room-code');
-      if (opTitle) opTitle.textContent = room.title || '미연시 라이브 스튜디오';
-      if (opCode) opCode.textContent = room.id;
+      const titleEl = document.getElementById('operator-room-title');
+      const codeEl = document.getElementById('operator-room-code');
+      if (titleEl) titleEl.textContent = room.title || '미연시 방';
+      if (codeEl) codeEl.textContent = room.id;
 
-      lastRenderedDialogueKey = '';
-      lastPlayedFxId = state.screenFx ? state.screenFx.seq : 0;
-      lastPlayedCharFxMap = {};
+      // 로컬 탭 간 실시간 동기화 (BroadcastChannel)
+      if ('BroadcastChannel' in window) {
+        broadcastChannel = new BroadcastChannel(`vn-room-${currentRoomId}`);
+        broadcastChannel.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg) return;
+          if (msg.type === 'STATE_UPDATE' && msg.state) {
+            state = { ...createDefaultGameState(), ...msg.state };
+            if (currentView === 'player') {
+              renderStage(true);
+            } else if (currentView === 'operator') {
+              renderOperatorUI();
+              renderStage(true);
+            }
+          } else if (msg.type === 'PLAYER_PING' && currentView === 'operator') {
+            setSyncStatus(true, '플레이어 연결됨 (로컬)');
+            broadcastChannel.postMessage({ type: 'STATE_UPDATE', state });
+          }
+        };
+      }
 
-      setupRoomSync(room.id, role);
-      setView(role);
+      // Firebase 온라인 실시간 구독
+      if (cloudEnabled && db) {
+        try {
+          unsubCurrentRoom = onSnapshot(getRoomDocRef(currentRoomId), (snap) => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            currentRoomMeta = { id: snap.id, ...data };
+            if (currentView === 'player' && data.stateJson) {
+              try {
+                state = { ...createDefaultGameState(), ...JSON.parse(data.stateJson) };
+                renderStage(true);
+              } catch {}
+            }
+          });
+          setSyncStatus(true, '온라인 실시간 송출 중');
+        } catch (err) {
+          console.warn('방 실시간 구독 오류:', err);
+        }
+      } else {
+        setSyncStatus(false, '로컬 대기 중');
+      }
+
+      setView(mode);
+
+      if (mode === 'player' && broadcastChannel) {
+        broadcastChannel.postMessage({ type: 'PLAYER_PING' });
+      }
     }
 
     function leaveCurrentRoom() {
@@ -1475,7 +1549,7 @@
         unsubCurrentRoom = null;
       }
       if (broadcastChannel) {
-        broadcastChannel.close();
+        try { broadcastChannel.close(); } catch {}
         broadcastChannel = null;
       }
       currentRoomId = null;
@@ -1483,65 +1557,64 @@
       setView('lobby');
     }
 
-    function broadcastState() {
-      renderStage();
+    function setSyncStatus(connected, text) {
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-text');
+      if (dot) {
+        dot.className = connected
+          ? 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse'
+          : 'w-2 h-2 rounded-full bg-zinc-500';
+      }
+      if (label && text) label.textContent = text;
+    }
 
+    // -------------------------------------------------------------------------
+    // 6. 상태 동기화 (BroadcastChannel + Firebase + LocalStorage)
+    // -------------------------------------------------------------------------
+    let cloudSaveTimer = null;
+
+    function broadcastState() {
+      if (currentView === 'operator') {
+        renderStage(true);
+        updateDialogueToggleButtons();
+      }
       if (broadcastChannel) {
         try {
           broadcastChannel.postMessage({ type: 'STATE_UPDATE', state });
-        } catch (e) {}
+        } catch {}
       }
-
       if (!currentRoomId) return;
 
       const serialized = JSON.stringify(state);
-
-      // 로컬 방 저장소 업데이트
-      const localRooms = loadLocalRooms();
-      const idx = localRooms.findIndex(r => r.id === currentRoomId);
-      if (idx >= 0) {
-        localRooms[idx].stateJson = serialized;
-        saveLocalRooms(localRooms);
+      // 로컬 저장소 갱신
+      const local = loadLocalRooms();
+      const idx = local.findIndex(r => r.id === currentRoomId);
+      if (idx !== -1) {
+        local[idx].stateJson = serialized;
+        saveLocalRooms(local);
       }
 
-      // Firebase Firestore 동기화 (디바운스 적용으로 불필요한 쓰기 최소화)
+      // Firebase 클라우드 동기화 (디바운스)
       if (cloudEnabled && db) {
-        if (cloudSyncDebounceTimer) clearTimeout(cloudSyncDebounceTimer);
-        cloudSyncDebounceTimer = setTimeout(async () => {
+        if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+        cloudSaveTimer = setTimeout(async () => {
           try {
             if (serialized.length > 950000) {
-              showToast('이미지 총 용량이 1MB에 가까워 동기화가 지연될 수 있습니다. 불필요한 이미지를 정리해 주세요.', 'error');
+              showToast('이미지 용량이 1MB 한도에 근접했습니다. 사용하지 않는 이미지를 삭제해 주세요.', 'error');
               return;
             }
-            await updateDoc(getRoomDocRef(currentRoomId), {
-              stateJson: serialized,
-              updatedAt: Date.now()
-            });
+            await updateDoc(getRoomDocRef(currentRoomId), { stateJson: serialized });
           } catch (err) {
-            console.warn('Firestore 상태 동기화 실패:', err);
+            console.warn('클라우드 상태 동기화 오류:', err);
           }
         }, 120);
       }
     }
 
     // -------------------------------------------------------------------------
-    // 6. 공통 미연시 스테이지 렌더링 (조작자 프리뷰 & 플레이어 공용)
+    // 7. 미연시 스테이지 렌더링 (조작자 프리뷰 & 플레이어 화면 공용)
     // -------------------------------------------------------------------------
-    function mountStageTo(mountId) {
-      const mount = document.getElementById(mountId);
-      if (!mount) return;
-      const otherMountId = mountId === 'operator-stage-mount' ? 'player-stage-mount' : 'operator-stage-mount';
-      const otherMount = document.getElementById(otherMountId);
-      if (otherMount) otherMount.innerHTML = '';
-
-      mount.innerHTML = '';
-      const tpl = document.getElementById('vn-stage-template');
-      if (tpl) {
-        mount.appendChild(tpl.content.cloneNode(true));
-      }
-    }
-
-    function renderStage() {
+    function renderStage(animateDialogue = true) {
       const stageRoot = document.getElementById('vn-stage-root');
       if (!stageRoot) return;
 
@@ -1555,21 +1628,24 @@
       const speakerBadge = document.getElementById('vn-speaker-badge');
       const dialogueTextEl = document.getElementById('vn-dialogue-text');
 
-      // 1) 배경 렌더링 (선택된 배경이 없으면 검은 화면 유지)
-      const activeBg = state.currentBgId
-        ? (state.backgrounds || []).find(b => b.id === state.currentBgId)
-        : null;
+      // 1) 배경 렌더링
+      const activeBg = state.backgrounds.find(b => b.id === state.activeBgId);
       if (bgLayer) {
-        bgLayer.style.backgroundImage = activeBg ? `url("${activeBg.url}")` : 'none';
+        if (activeBg && activeBg.url) {
+          bgLayer.style.backgroundImage = `url("${activeBg.url}")`;
+          bgLayer.style.opacity = '1';
+        } else {
+          bgLayer.style.backgroundImage = 'none';
+          bgLayer.style.backgroundColor = '#09090b';
+        }
       }
 
-      // 2) 이벤트 CG 레이어 (CG 활성화 시 캐릭터와 중앙 이미지를 완전히 가리고 숨김)
-      const activeCg = state.activeCgId
-        ? (state.cgs || []).find(c => c.id === state.activeCgId)
-        : null;
+      // 2) CG 활성 여부 확인
+      const activeCg = state.cgs.find(c => c.id === state.activeCgId);
+      const isCgActive = Boolean(activeCg && activeCg.url);
 
       if (cgLayer) {
-        if (activeCg) {
+        if (isCgActive) {
           cgLayer.style.backgroundImage = `url("${activeCg.url}")`;
           cgLayer.classList.add('active');
         } else {
@@ -1577,69 +1653,49 @@
         }
       }
 
-      // 조작자 UI의 CG 종료 / 대사창 토글 버튼 상태 업데이트
-      const btnQuickClearCg = document.getElementById('btn-quick-clear-cg');
-      const btnToggleDialogue = document.getElementById('btn-toggle-dialogue');
-      const btnCgToggleDialogue = document.getElementById('btn-cg-toggle-dialogue');
-
-      if (btnQuickClearCg) {
-        btnQuickClearCg.classList.toggle('hidden', !activeCg);
-      }
-      if (btnToggleDialogue) {
-        btnToggleDialogue.textContent = state.dialogueVisible ? '대사창 숨기기' : '대사창 보이기';
-        btnToggleDialogue.className = state.dialogueVisible
-          ? 'px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-medium text-zinc-200 border border-zinc-700/80 transition'
-          : 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-semibold text-white transition';
-      }
-      if (btnCgToggleDialogue) {
-        btnCgToggleDialogue.textContent = state.dialogueVisible ? '대사창 숨기기' : '대사창 보이기';
-        btnCgToggleDialogue.className = state.dialogueVisible
-          ? 'px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 border border-zinc-700 transition'
-          : 'px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition';
-      }
-
-      // 3) 등장인물 자동 배치 & 발화자 강조 렌더링
+      // 3) 등장인물 자동 배치 (CG 실행 중에는 화면을 깨끗이 비움)
       if (charsLayer) {
-        if (activeCg) {
-          charsLayer.style.opacity = '0';
+        if (isCgActive) {
+          charsLayer.innerHTML = '';
         } else {
-          charsLayer.style.opacity = '1';
-          const stageIds = state.stageCharIds || [];
-          const count = stageIds.length;
+          const visibleIds = (state.stageCharIds || []).filter(id => state.characters.some(c => c.id === id));
+          const count = visibleIds.length;
           const existingSlots = new Map();
-          charsLayer.querySelectorAll('.vn-char-slot').forEach(el => {
-            existingSlots.set(el.dataset.charId, el);
+          charsLayer.querySelectorAll('.vn-char-slot').forEach(slot => {
+            existingSlots.set(slot.getAttribute('data-char-id'), slot);
           });
 
           // 퇴장한 캐릭터 제거
-          existingSlots.forEach((el, cid) => {
-            if (!stageIds.includes(cid)) el.remove();
+          existingSlots.forEach((slot, id) => {
+            if (!visibleIds.includes(id)) slot.remove();
           });
 
-          stageIds.forEach((cid, idx) => {
-            const char = (state.characters || []).find(c => c.id === cid);
+          const triggerCharFx = state.charFx && state.charFx.seq !== lastCharFxSeq;
+          if (triggerCharFx) lastCharFxSeq = state.charFx.seq;
+
+          visibleIds.forEach((id, idx) => {
+            const char = state.characters.find(c => c.id === id);
             if (!char) return;
+            const leftPercent = ((idx + 1) / (count + 1)) * 100;
+            const widthPercent = count <= 1 ? 46 : count === 2 ? 38 : count === 3 ? 32 : 26;
 
-            const leftPercent = count === 1 ? 50 : ((idx + 1) / (count + 1)) * 100;
-            const slotWidth = Math.min(44, Math.max(24, 92 / Math.max(count, 1)));
-
-            let slot = existingSlots.get(cid);
+            let slot = existingSlots.get(id);
             if (!slot) {
               slot = document.createElement('div');
               slot.className = 'vn-char-slot';
-              slot.dataset.charId = cid;
-              slot.innerHTML = `<div class="vn-char-inner"><img alt="${escapeHtml(char.name)}" /></div>`;
+              slot.setAttribute('data-char-id', id);
+              slot.innerHTML = `<div class="vn-char-inner"><img alt="" /></div>`;
               charsLayer.appendChild(slot);
             }
 
             slot.style.left = `${leftPercent}%`;
-            slot.style.width = `${slotWidth}%`;
+            slot.style.width = `${widthPercent}%`;
 
-            // 발화자 / 비화자 / 나레이션(중립) 클래스 적용
+            // 발화자 강조 / 비화자 어둡게 뒤로 배치
             slot.classList.remove('is-speaking', 'is-dimmed', 'is-neutral');
             if (!state.speakerId) {
               slot.classList.add('is-neutral');
-            } else if (state.speakerId === cid) {
+            } else if (state.speakerId === id) {
               slot.classList.add('is-speaking');
             } else {
               slot.classList.add('is-dimmed');
@@ -1647,28 +1703,27 @@
 
             const inner = slot.querySelector('.vn-char-inner');
             const img = slot.querySelector('img');
-            const nextUrl = getCharacterCurrentUrl(char);
-            if (img && img.getAttribute('src') !== nextUrl) {
-              img.setAttribute('src', nextUrl);
+            const url = getCharacterCurrentUrl(char);
+            if (img && img.getAttribute('src') !== url) {
+              img.setAttribute('src', url);
+              img.setAttribute('alt', char.name);
             }
 
-            // 표정 변경 시 애니메이션 트리거
-            const fxInfo = state.charFxTrigger && state.charFxTrigger[cid];
-            if (fxInfo && fxInfo.seq && lastPlayedCharFxMap[cid] !== fxInfo.seq) {
-              lastPlayedCharFxMap[cid] = fxInfo.seq;
-              if (inner && fxInfo.effect && fxInfo.effect !== 'none') {
-                inner.classList.remove('char-fx-fade', 'char-fx-jump', 'char-fx-shake', 'char-fx-nod', 'char-fx-pop', 'char-fx-flash');
+            if (triggerCharFx && state.charFx.charId === id && inner) {
+              const fxType = state.charFx.effect;
+              inner.className = 'vn-char-inner';
+              if (fxType && fxType !== 'none') {
                 void inner.offsetWidth;
-                inner.classList.add(`char-fx-${fxInfo.effect}`);
+                inner.classList.add(`char-fx-${fxType}`);
               }
             }
           });
         }
       }
 
-      // 4) 중앙 삽입 이미지 오버레이 (CG 활성화 시 자동 숨김)
+      // 4) 중앙 삽입 이미지 (CG 실행 중에는 숨김)
       if (centerOverlay && centerImg) {
-        if (!activeCg && state.centerImage) {
+        if (!isCgActive && state.centerImage) {
           if (centerImg.getAttribute('src') !== state.centerImage) {
             centerImg.setAttribute('src', state.centerImage);
           }
@@ -1678,9 +1733,9 @@
         }
       }
 
-      // 5) 화면 연출 효과 (Shake / Flash)
-      if (state.screenFx && state.screenFx.seq && state.screenFx.seq !== lastPlayedFxId) {
-        lastPlayedFxId = state.screenFx.seq;
+      // 5) 화면 효과 (Shake / Flash)
+      if (state.screenFx && state.screenFx.seq !== lastScreenFxSeq) {
+        lastScreenFxSeq = state.screenFx.seq;
         if (state.screenFx.type === 'shake') {
           stageRoot.classList.remove('effect-shake');
           void stageRoot.offsetWidth;
@@ -1692,59 +1747,63 @@
         }
       }
 
-      // 6) 미연시 대사창 렌더링 (타자기 효과 포함)
+      // 6) 대사창 표시 및 타자기 효과
       if (dialogueWrapper) {
-        dialogueWrapper.classList.toggle('hidden-ui', !state.dialogueVisible);
+        if (state.dialogueVisible) {
+          dialogueWrapper.classList.remove('hidden-ui');
+        } else {
+          dialogueWrapper.classList.add('hidden-ui');
+        }
       }
 
-      const speaker = state.speakerId
-        ? (state.characters || []).find(c => c.id === state.speakerId)
-        : null;
-
       if (speakerBadge) {
+        const speaker = state.characters.find(c => c.id === state.speakerId);
         if (speaker) {
           speakerBadge.textContent = speaker.name;
-          speakerBadge.style.backgroundColor = speaker.color || '#4f46e5';
+          speakerBadge.style.backgroundColor = speaker.color || '#6366f1';
           speakerBadge.style.opacity = '1';
         } else {
           speakerBadge.textContent = '나레이션';
           speakerBadge.style.backgroundColor = '#3f3f46';
-          speakerBadge.style.opacity = '0.9';
+          speakerBadge.style.opacity = state.dialogueText ? '0.9' : '0';
         }
       }
 
       if (dialogueTextEl) {
-        const dialogueKey = `${state.dialogueSeq}_${state.dialogueText}`;
-        if (dialogueKey !== lastRenderedDialogueKey) {
-          lastRenderedDialogueKey = dialogueKey;
-          if (typewriterTimer) clearInterval(typewriterTimer);
-          const fullText = state.dialogueText || '';
+        const fullText = state.dialogueText || '';
+        const shouldAnimate = animateDialogue && state.dialogueSeq !== lastRenderedSeq;
+        lastRenderedSeq = state.dialogueSeq;
+
+        if (typewriterTimer) {
+          clearInterval(typewriterTimer);
+          typewriterTimer = null;
+        }
+
+        if (shouldAnimate && fullText.length > 0) {
           dialogueTextEl.textContent = '';
-          if (fullText.length === 0) {
-            dialogueTextEl.textContent = '';
-          } else {
-            let idx = 0;
-            typewriterTimer = setInterval(() => {
-              idx++;
-              dialogueTextEl.textContent = fullText.slice(0, idx);
-              if (idx >= fullText.length) {
-                clearInterval(typewriterTimer);
-                typewriterTimer = null;
-              }
-            }, 22);
-          }
+          let idx = 0;
+          typewriterTimer = setInterval(() => {
+            idx++;
+            dialogueTextEl.textContent = fullText.slice(0, idx);
+            if (idx >= fullText.length) {
+              clearInterval(typewriterTimer);
+              typewriterTimer = null;
+            }
+          }, 22);
+        } else {
+          dialogueTextEl.textContent = fullText;
         }
       }
     }
 
     // -------------------------------------------------------------------------
-    // 7. 조작자(마스터) 패널 렌더링 (화자 바, 표정 바, 캐릭터/배경/CG 목록)
+    // 8. 조작자 콘솔 UI 렌더링 (화자 바, 빠른 표정 바, 캐릭터/배경/CG 목록)
     // -------------------------------------------------------------------------
-    function renderAllOperatorPanels() {
+    function renderOperatorUI() {
       const globalFxSelect = document.getElementById('global-char-effect');
-      if (globalFxSelect && state.globalCharEffect) {
-        globalFxSelect.value = state.globalCharEffect;
-      }
+      if (globalFxSelect) globalFxSelect.value = state.globalCharEffect || 'fade';
+
+      updateDialogueToggleButtons();
       renderQuickSpeakerBar();
       renderQuickExpressionBar();
       renderCharacterList();
@@ -1752,42 +1811,66 @@
       renderCgGrid();
     }
 
+    function updateDialogueToggleButtons() {
+      const btnMain = document.getElementById('btn-toggle-dialogue');
+      const btnCg = document.getElementById('btn-cg-toggle-dialogue');
+      const btnQuickClearCg = document.getElementById('btn-quick-clear-cg');
+
+      const label = state.dialogueVisible ? '대사창 숨기기' : '대사창 보이기';
+      if (btnMain) {
+        btnMain.textContent = label;
+        btnMain.className = state.dialogueVisible
+          ? 'px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-medium text-zinc-200 border border-zinc-700/80 transition'
+          : 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-semibold text-white transition';
+      }
+      if (btnCg) {
+        btnCg.textContent = label;
+        btnCg.className = state.dialogueVisible
+          ? 'px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 border border-zinc-700 transition'
+          : 'px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition';
+      }
+      if (btnQuickClearCg) {
+        if (state.activeCgId) btnQuickClearCg.classList.remove('hidden');
+        else btnQuickClearCg.classList.add('hidden');
+      }
+    }
+
     function renderQuickSpeakerBar() {
       const bar = document.getElementById('quick-speaker-bar');
       if (!bar) return;
 
-      const stageChars = (state.stageCharIds || [])
-        .map(id => (state.characters || []).find(c => c.id === id))
+      const stageChars = state.stageCharIds
+        .map(id => state.characters.find(c => c.id === id))
         .filter(Boolean);
 
       let html = `
-        <button data-spk="" class="quick-spk-btn px-3 py-1 rounded-full text-xs font-bold border transition ${
+        <button data-speaker="" class="quick-speaker-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
           !state.speakerId
-            ? 'bg-zinc-200 text-zinc-950 border-white shadow'
+            ? 'bg-zinc-100 text-zinc-900 border-white'
             : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700'
         }">나레이션</button>
       `;
 
-      stageChars.forEach((char, idx) => {
-        const isActive = state.speakerId === char.id;
+      stageChars.forEach((char, i) => {
+        const active = state.speakerId === char.id;
         html += `
-          <button data-spk="${escapeHtml(char.id)}" class="quick-spk-btn px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${
-            isActive
-              ? 'text-white shadow-md scale-[1.03]'
-              : 'bg-zinc-800/90 text-zinc-300 border-zinc-700 hover:bg-zinc-700'
-          }" style="${isActive ? `background-color:${char.color}; border-color:rgba(255,255,255,0.4);` : ''}">
-            <span class="w-2 h-2 rounded-full" style="background-color:${char.color}"></span>
+          <button data-speaker="${escapeHtml(char.id)}" class="quick-speaker-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 ${
+            active
+              ? 'text-white border-white/60 shadow'
+              : 'bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700'
+          }" style="${active ? `background-color:${escapeHtml(char.color || '#6366f1')}` : ''}">
+            <span class="w-2 h-2 rounded-full" style="background-color:${escapeHtml(char.color || '#6366f1')}"></span>
             <span>${escapeHtml(char.name)}</span>
-            <span class="text-[10px] opacity-60">${idx + 1}</span>
+            <span class="text-[10px] opacity-60">${i + 1}</span>
           </button>
         `;
       });
 
       bar.innerHTML = html;
-      bar.querySelectorAll('.quick-spk-btn').forEach(btn => {
+      bar.querySelectorAll('.quick-speaker-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          const spkId = btn.getAttribute('data-spk') || null;
-          state.speakerId = spkId;
+          const sid = btn.getAttribute('data-speaker') || null;
+          state.speakerId = sid;
           renderQuickSpeakerBar();
           renderQuickExpressionBar();
           renderCharacterList();
@@ -1796,23 +1879,14 @@
       });
     }
 
-    function applyCharacterExpression(charId, exprId) {
-      const char = (state.characters || []).find(c => c.id === charId);
+    function setCharacterExpression(charId, exprId) {
+      const char = state.characters.find(c => c.id === charId);
       if (!char || !Array.isArray(char.expressions)) return;
       const expr = char.expressions.find(e => e.id === exprId);
       if (!expr) return;
-
       char.activeExpressionId = exprId;
-      const chosenEffect = expr.effect !== '' && expr.effect !== undefined
-        ? expr.effect
-        : (state.globalCharEffect || 'fade');
-
-      if (!state.charFxTrigger) state.charFxTrigger = {};
-      state.charFxTrigger[charId] = {
-        effect: chosenEffect,
-        seq: Date.now() + Math.floor(Math.random() * 1000)
-      };
-
+      const fx = expr.effect ? expr.effect : (state.globalCharEffect || 'fade');
+      state.charFx = { charId, effect: fx, seq: Date.now() };
       renderQuickExpressionBar();
       renderCharacterList();
       broadcastState();
@@ -1822,40 +1896,26 @@
       const bar = document.getElementById('quick-expression-bar');
       if (!bar) return;
 
-      const speaker = state.speakerId
-        ? (state.characters || []).find(c => c.id === state.speakerId)
-        : null;
-
-      if (!speaker) {
-        bar.innerHTML = `<span class="text-[11px] text-zinc-500">화자를 선택하면 이곳에 표정 버튼이 표시됩니다.</span>`;
+      const speaker = state.characters.find(c => c.id === state.speakerId);
+      if (!speaker || !Array.isArray(speaker.expressions) || speaker.expressions.length === 0) {
+        bar.innerHTML = `<span class="text-[11px] text-zinc-500">화자를 선택하면 표정 버튼이 표시됩니다</span>`;
         return;
       }
 
-      const exprs = speaker.expressions || [];
-      if (exprs.length === 0) {
-        bar.innerHTML = `<span class="text-[11px] text-zinc-500">등록된 표정이 없습니다.</span>`;
-        return;
-      }
-
-      bar.innerHTML = exprs.map(expr => {
-        const isActive = speaker.activeExpressionId === expr.id;
+      bar.innerHTML = speaker.expressions.map(expr => {
+        const active = speaker.activeExpressionId === expr.id;
         return `
-          <button data-qexpr-char="${escapeHtml(speaker.id)}" data-qexpr-id="${escapeHtml(expr.id)}" class="quick-expr-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
-            isActive
+          <button data-expr-id="${escapeHtml(expr.id)}" class="quick-expr-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+            active
               ? 'bg-indigo-600 text-white border-indigo-400 shadow'
-              : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border-zinc-700'
-          }">
-            ${escapeHtml(expr.name)}
-          </button>
+              : 'bg-zinc-900 text-zinc-300 border-zinc-700 hover:bg-zinc-800'
+          }">${escapeHtml(expr.name)}</button>
         `;
       }).join('');
 
       bar.querySelectorAll('.quick-expr-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          applyCharacterExpression(
-            btn.getAttribute('data-qexpr-char'),
-            btn.getAttribute('data-qexpr-id')
-          );
+          setCharacterExpression(speaker.id, btn.getAttribute('data-expr-id'));
         });
       });
     }
@@ -1864,143 +1924,96 @@
       const listEl = document.getElementById('character-list');
       if (!listEl) return;
 
-      const chars = state.characters || [];
-      if (chars.length === 0) {
+      if (state.characters.length === 0) {
         listEl.innerHTML = `
-          <div class="py-8 px-4 text-center rounded-xl bg-zinc-950/60 border border-dashed border-zinc-800 space-y-1">
-            <p class="text-xs font-semibold text-zinc-400">등록된 등장인물이 없습니다</p>
-            <p class="text-[11px] text-zinc-500">아래 폼에서 원하는 캐릭터 이미지를 추가해 보세요.</p>
+          <div class="p-6 text-center rounded-xl bg-zinc-950/60 border border-dashed border-zinc-800 text-xs text-zinc-500">
+            등록된 등장인물이 없습니다. 아래 폼에서 새 등장인물을 추가해 보세요.
           </div>
         `;
         return;
       }
 
-      listEl.innerHTML = chars.map(char => {
-        const onStage = (state.stageCharIds || []).includes(char.id);
-        const isSpeaking = state.speakerId === char.id;
+      listEl.innerHTML = state.characters.map(char => {
+        const onStage = state.stageCharIds.includes(char.id);
+        const isSpeaker = state.speakerId === char.id;
         const isExpanded = expandedCharExprId === char.id;
         const thumbUrl = getCharacterCurrentUrl(char);
-        const exprs = char.expressions || [];
-
-        const exprManagerHtml = isExpanded ? `
-          <div class="mt-3 pt-3 border-t border-zinc-800 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold text-indigo-300">표정 사진 & 버튼 이름 / 효과 설정</span>
-              <span class="text-[10px] text-zinc-500">이름 수정 시 즉시 반영</span>
-            </div>
-            <div class="space-y-1.5">
-              ${exprs.map(expr => {
-                const isCur = char.activeExpressionId === expr.id;
-                return `
-                  <div class="flex items-center gap-1.5 p-1.5 rounded-lg bg-zinc-950/90 border ${isCur ? 'border-indigo-500/70' : 'border-zinc-800'}">
-                    <img src="${escapeHtml(expr.url)}" class="w-8 h-8 rounded object-cover bg-zinc-900 shrink-0 border border-zinc-700" />
-                    <input type="text" value="${escapeHtml(expr.name)}" data-rename-char="${escapeHtml(char.id)}" data-rename-expr="${escapeHtml(expr.id)}" class="expr-name-input w-20 sm:w-24 px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px] text-zinc-100 outline-none focus:border-indigo-500" />
-                    <select data-fx-char="${escapeHtml(char.id)}" data-fx-expr="${escapeHtml(expr.id)}" class="expr-fx-select flex-1 px-1.5 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px] text-zinc-300 outline-none">
-                      ${CHAR_EFFECT_OPTIONS.map(opt => `<option value="${opt.value}" ${(expr.effect || '') === opt.value ? 'selected' : ''}>${opt.label}</option>`).join('')}
-                    </select>
-                    <button data-apply-char="${escapeHtml(char.id)}" data-apply-expr="${escapeHtml(expr.id)}" class="btn-apply-expr px-2 py-1 rounded text-[10px] font-bold transition ${isCur ? 'bg-indigo-600 text-white' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200'}">적용</button>
-                    ${exprs.length > 1 ? `<button data-del-char="${escapeHtml(char.id)}" data-del-expr="${escapeHtml(expr.id)}" class="btn-del-expr px-1.5 py-1 rounded bg-zinc-800 hover:bg-rose-600 text-[10px] text-zinc-400 hover:text-white transition">✕</button>` : ''}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-
-            <!-- 새 표정 추가 폼 -->
-            <div class="p-2 rounded-lg bg-zinc-900/80 border border-zinc-800 space-y-1.5">
-              <div class="flex items-center gap-1.5">
-                <input type="text" id="add-expr-name-${escapeHtml(char.id)}" placeholder="새 표정 이름 (예: 당황, 놀람)" class="w-1/2 px-2 py-1 rounded bg-zinc-950 border border-zinc-700 text-[11px] text-zinc-100 outline-none focus:border-indigo-500" />
-                <select id="add-expr-fx-${escapeHtml(char.id)}" class="w-1/2 px-2 py-1 rounded bg-zinc-950 border border-zinc-700 text-[11px] text-zinc-300 outline-none">
-                  ${CHAR_EFFECT_OPTIONS.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('')}
-                </select>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <input type="text" id="add-expr-url-${escapeHtml(char.id)}" placeholder="이미지 URL 또는 파일 선택" class="flex-1 px-2 py-1 rounded bg-zinc-950 border border-zinc-700 text-[11px] text-zinc-100 outline-none" />
-                <label class="cursor-pointer px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] text-zinc-200 whitespace-nowrap">
-                  파일
-                  <input type="file" accept="image/*" data-expr-file-char="${escapeHtml(char.id)}" class="expr-file-input hidden" />
-                </label>
-                <button data-add-expr-char="${escapeHtml(char.id)}" class="btn-add-expr px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-[11px] font-bold text-white whitespace-nowrap transition">추가</button>
-              </div>
-            </div>
-          </div>
-        ` : '';
+        const exprs = Array.isArray(char.expressions) ? char.expressions : [];
 
         return `
-          <div class="p-3 rounded-xl bg-zinc-950/70 border ${onStage ? 'border-indigo-500/40' : 'border-zinc-800'} transition">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <img src="${escapeHtml(thumbUrl)}" class="w-11 h-11 rounded-xl object-cover bg-zinc-900 border border-zinc-700 shrink-0" />
-                <div class="min-w-0">
+          <div class="rounded-xl bg-zinc-950/90 border ${onStage ? 'border-indigo-500/50' : 'border-zinc-800'} p-3 space-y-2.5 transition">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-lg bg-zinc-900 border border-zinc-800 overflow-hidden shrink-0 flex items-center justify-center">
+                <img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(char.name)}" class="w-full h-full object-contain" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${escapeHtml(char.color || '#6366f1')}"></span>
+                  <span class="font-bold text-xs text-zinc-100 truncate">${escapeHtml(char.name)}</span>
+                  ${onStage ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">무대 위</span>' : ''}
+                </div>
+                <div class="text-[11px] text-zinc-500 mt-0.5">표정 ${exprs.length}개</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button data-toggle-stage="${escapeHtml(char.id)}" class="btn-toggle-stage px-2 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  onStage ? 'bg-indigo-600 text-white hover:bg-indigo-500' : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                }">${onStage ? '퇴장' : '등장'}</button>
+                <button data-set-speaker="${escapeHtml(char.id)}" class="btn-set-speaker px-2 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  isSpeaker ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                }">화자</button>
+                <button data-toggle-expr="${escapeHtml(char.id)}" class="btn-toggle-expr px-2 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  isExpanded ? 'bg-emerald-600 text-white' : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                }">표정</button>
+                <button data-del-char="${escapeHtml(char.id)}" class="btn-del-char px-2 py-1 rounded-lg bg-zinc-800 hover:bg-rose-600 text-[11px] text-zinc-400 hover:text-white transition">삭제</button>
+              </div>
+            </div>
+
+            ${isExpanded ? `
+              <div class="pt-2.5 border-t border-zinc-800 space-y-2.5">
+                <div class="text-[11px] font-semibold text-zinc-400">표정 선택 · 버튼 이름 수정 · 개별 연출 효과</div>
+                <div class="space-y-1.5">
+                  ${exprs.map(ex => `
+                    <div class="flex items-center gap-1.5 bg-zinc-900/90 border ${char.activeExpressionId === ex.id ? 'border-indigo-500' : 'border-zinc-800'} rounded-lg p-1.5">
+                      <button data-apply-char="${escapeHtml(char.id)}" data-apply-expr="${escapeHtml(ex.id)}" class="btn-apply-expr w-8 h-8 rounded bg-zinc-950 overflow-hidden shrink-0 border border-zinc-800">
+                        <img src="${escapeHtml(ex.url)}" alt="" class="w-full h-full object-contain" />
+                      </button>
+                      <input type="text" value="${escapeHtml(ex.name)}" data-rename-char="${escapeHtml(char.id)}" data-rename-expr="${escapeHtml(ex.id)}" class="input-rename-expr flex-1 min-w-0 px-2 py-1 rounded bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-100 outline-none focus:border-indigo-500" />
+                      <select data-fx-char="${escapeHtml(char.id)}" data-fx-expr="${escapeHtml(ex.id)}" class="select-expr-fx px-1.5 py-1 rounded bg-zinc-950 border border-zinc-800 text-[10px] text-zinc-300 outline-none">
+                        ${CHAR_EFFECT_OPTIONS.map(opt => `<option value="${opt.value}" ${(ex.effect || '') === opt.value ? 'selected' : ''}>${opt.label}</option>`).join('')}
+                      </select>
+                      <button data-apply-char="${escapeHtml(char.id)}" data-apply-expr="${escapeHtml(ex.id)}" class="btn-apply-expr px-2 py-1 rounded bg-indigo-600/80 hover:bg-indigo-500 text-[10px] text-white font-semibold">적용</button>
+                      ${exprs.length > 1 ? `<button data-del-expr-char="${escapeHtml(char.id)}" data-del-expr-id="${escapeHtml(ex.id)}" class="btn-del-expr px-1.5 py-1 rounded bg-zinc-800 hover:bg-rose-600 text-[10px] text-zinc-400 hover:text-white">×</button>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="p-2 rounded-lg bg-zinc-900/60 border border-zinc-800/80 space-y-1.5">
+                  <div class="text-[11px] font-semibold text-emerald-400">+ 새 표정 사진 추가</div>
                   <div class="flex items-center gap-1.5">
-                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${char.color}"></span>
-                    <span class="font-bold text-xs text-zinc-100 truncate">${escapeHtml(char.name)}</span>
-                    ${onStage ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">무대 위</span>' : ''}
-                  </div>
-                  <div class="flex items-center gap-1 mt-1 flex-wrap">
-                    ${exprs.slice(0, 4).map(e => `
-                      <button data-apply-char="${escapeHtml(char.id)}" data-apply-expr="${escapeHtml(e.id)}" class="btn-apply-expr px-1.5 py-0.5 rounded text-[10px] border transition ${
-                        char.activeExpressionId === e.id
-                          ? 'bg-indigo-600/80 text-white border-indigo-400'
-                          : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-                      }">${escapeHtml(e.name)}</button>
-                    `).join('')}
+                    <input type="text" placeholder="표정 이름 (예: 당황)" class="new-expr-name w-24 px-2 py-1 rounded bg-zinc-950 border border-zinc-700 text-[11px] text-zinc-100 outline-none" />
+                    <input type="text" placeholder="이미지 URL" class="new-expr-url flex-1 min-w-0 px-2 py-1 rounded bg-zinc-950 border border-zinc-700 text-[11px] text-zinc-100 outline-none" />
+                    <label class="cursor-pointer px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-200 whitespace-nowrap">
+                      파일
+                      <input type="file" accept="image/*" data-expr-file-char="${escapeHtml(char.id)}" class="new-expr-file hidden" />
+                    </label>
+                    <button data-add-expr-char="${escapeHtml(char.id)}" class="btn-add-expr px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-[11px] font-semibold text-white">추가</button>
                   </div>
                 </div>
               </div>
-
-              <div class="flex items-center gap-1 shrink-0 flex-wrap justify-end">
-                <button data-toggle-stage="${escapeHtml(char.id)}" class="btn-toggle-stage px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                  onStage
-                    ? 'bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30'
-                    : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                }">${onStage ? '퇴장' : '배치'}</button>
-                <button data-set-speaker="${escapeHtml(char.id)}" class="btn-set-speaker px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                  isSpeaking
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700'
-                }">화자</button>
-                <button data-toggle-expr-panel="${escapeHtml(char.id)}" class="btn-toggle-expr-panel px-2 py-1 rounded-lg text-[11px] font-semibold transition ${
-                  isExpanded
-                    ? 'bg-indigo-500/25 text-indigo-300 border border-indigo-500/40'
-                    : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700'
-                }">표정</button>
-                <button data-delete-char="${escapeHtml(char.id)}" title="캐릭터 삭제" class="btn-delete-char px-2 py-1 rounded-lg bg-zinc-800 hover:bg-rose-600 text-[11px] font-semibold text-zinc-400 hover:text-white border border-zinc-700 hover:border-rose-500 transition">삭제</button>
-              </div>
-            </div>
-            ${exprManagerHtml}
+            ` : ''}
           </div>
         `;
       }).join('');
 
-      // 이벤트 바인딩
-      listEl.querySelectorAll('.btn-delete-char').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const cid = btn.getAttribute('data-delete-char');
-          const target = state.characters.find(c => c.id === cid);
-          state.characters = state.characters.filter(c => c.id !== cid);
-          state.stageCharIds = state.stageCharIds.filter(id => id !== cid);
-          if (state.speakerId === cid) state.speakerId = null;
-          if (expandedCharExprId === cid) expandedCharExprId = null;
-          if (state.charFxTrigger && state.charFxTrigger[cid]) {
-            delete state.charFxTrigger[cid];
-          }
-          renderQuickSpeakerBar();
-          renderQuickExpressionBar();
-          renderCharacterList();
-          broadcastState();
-          if (target) showToast(`[${target.name}] 캐릭터가 삭제되었습니다.`, 'info');
-        });
-      });
-
+      // 등장/퇴장
       listEl.querySelectorAll('.btn-toggle-stage').forEach(btn => {
         btn.addEventListener('click', () => {
-          const cid = btn.getAttribute('data-toggle-stage');
-          const idx = state.stageCharIds.indexOf(cid);
-          if (idx >= 0) {
-            state.stageCharIds.splice(idx, 1);
-            if (state.speakerId === cid) state.speakerId = null;
+          const id = btn.getAttribute('data-toggle-stage');
+          const exists = state.stageCharIds.includes(id);
+          if (exists) {
+            state.stageCharIds = state.stageCharIds.filter(cid => cid !== id);
+            if (state.speakerId === id) state.speakerId = null;
           } else {
-            state.stageCharIds.push(cid);
+            state.stageCharIds.push(id);
           }
           renderQuickSpeakerBar();
           renderQuickExpressionBar();
@@ -2009,13 +2022,12 @@
         });
       });
 
+      // 화자 지정
       listEl.querySelectorAll('.btn-set-speaker').forEach(btn => {
         btn.addEventListener('click', () => {
-          const cid = btn.getAttribute('data-set-speaker');
-          if (!state.stageCharIds.includes(cid)) {
-            state.stageCharIds.push(cid);
-          }
-          state.speakerId = cid;
+          const id = btn.getAttribute('data-set-speaker');
+          if (!state.stageCharIds.includes(id)) state.stageCharIds.push(id);
+          state.speakerId = state.speakerId === id ? null : id;
           renderQuickSpeakerBar();
           renderQuickExpressionBar();
           renderCharacterList();
@@ -2023,58 +2035,76 @@
         });
       });
 
-      listEl.querySelectorAll('.btn-toggle-expr-panel').forEach(btn => {
+      // 표정 패널 펼치기/접기
+      listEl.querySelectorAll('.btn-toggle-expr').forEach(btn => {
         btn.addEventListener('click', () => {
-          const cid = btn.getAttribute('data-toggle-expr-panel');
-          expandedCharExprId = expandedCharExprId === cid ? null : cid;
+          const id = btn.getAttribute('data-toggle-expr');
+          expandedCharExprId = expandedCharExprId === id ? null : id;
           renderCharacterList();
         });
       });
 
-      listEl.querySelectorAll('.btn-apply-expr').forEach(btn => {
+      // 캐릭터 삭제
+      listEl.querySelectorAll('.btn-del-char').forEach(btn => {
         btn.addEventListener('click', () => {
-          applyCharacterExpression(
-            btn.getAttribute('data-apply-char'),
-            btn.getAttribute('data-apply-expr')
-          );
+          const id = btn.getAttribute('data-del-char');
+          state.characters = state.characters.filter(c => c.id !== id);
+          state.stageCharIds = state.stageCharIds.filter(cid => cid !== id);
+          if (state.speakerId === id) state.speakerId = null;
+          if (expandedCharExprId === id) expandedCharExprId = null;
+          renderQuickSpeakerBar();
+          renderQuickExpressionBar();
+          renderCharacterList();
+          broadcastState();
+          showToast('등장인물이 삭제되었습니다.', 'info');
         });
       });
 
-      listEl.querySelectorAll('.expr-name-input').forEach(input => {
-        input.addEventListener('input', () => {
-          const cid = input.getAttribute('data-rename-char');
-          const eid = input.getAttribute('data-rename-expr');
+      // 표정 적용
+      listEl.querySelectorAll('.btn-apply-expr').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setCharacterExpression(btn.getAttribute('data-apply-char'), btn.getAttribute('data-apply-expr'));
+        });
+      });
+
+      // 표정 이름 실시간 수정
+      listEl.querySelectorAll('.input-rename-expr').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const cid = inp.getAttribute('data-rename-char');
+          const eid = inp.getAttribute('data-rename-expr');
           const char = state.characters.find(c => c.id === cid);
-          const expr = char && char.expressions.find(e => e.id === eid);
-          if (expr) {
-            expr.name = input.value.trim() || '표정';
+          const ex = char && char.expressions.find(e => e.id === eid);
+          if (ex) {
+            ex.name = inp.value;
             renderQuickExpressionBar();
             broadcastState();
           }
         });
       });
 
-      listEl.querySelectorAll('.expr-fx-select').forEach(sel => {
+      // 표정 개별 효과 설정
+      listEl.querySelectorAll('.select-expr-fx').forEach(sel => {
         sel.addEventListener('change', () => {
           const cid = sel.getAttribute('data-fx-char');
           const eid = sel.getAttribute('data-fx-expr');
           const char = state.characters.find(c => c.id === cid);
-          const expr = char && char.expressions.find(e => e.id === eid);
-          if (expr) {
-            expr.effect = sel.value;
+          const ex = char && char.expressions.find(e => e.id === eid);
+          if (ex) {
+            ex.effect = sel.value;
             broadcastState();
           }
         });
       });
 
+      // 표정 삭제
       listEl.querySelectorAll('.btn-del-expr').forEach(btn => {
         btn.addEventListener('click', () => {
-          const cid = btn.getAttribute('data-del-char');
-          const eid = btn.getAttribute('data-del-expr');
+          const cid = btn.getAttribute('data-del-expr-char');
+          const eid = btn.getAttribute('data-del-expr-id');
           const char = state.characters.find(c => c.id === cid);
-          if (!char || char.expressions.length <= 1) return;
+          if (!char) return;
           char.expressions = char.expressions.filter(e => e.id !== eid);
-          if (char.activeExpressionId === eid) {
+          if (char.activeExpressionId === eid && char.expressions[0]) {
             char.activeExpressionId = char.expressions[0].id;
           }
           renderQuickExpressionBar();
@@ -2083,47 +2113,44 @@
         });
       });
 
-      listEl.querySelectorAll('.expr-file-input').forEach(fileInput => {
+      // 새 표정 파일 업로드
+      listEl.querySelectorAll('.new-expr-file').forEach(fileInput => {
         fileInput.addEventListener('change', async (e) => {
           const file = e.target.files && e.target.files[0];
           if (!file) return;
-          const cid = fileInput.getAttribute('data-expr-file-char');
-          const urlInput = document.getElementById(`add-expr-url-${cid}`);
+          const wrap = fileInput.closest('div');
+          const urlInput = wrap && wrap.querySelector('.new-expr-url');
           try {
             const compressed = await compressImageFile(file, 720, 960, 0.82);
             if (urlInput) urlInput.value = compressed;
-            showToast('표정 이미지가 압축되어 준비되었습니다.', 'success');
-          } catch (err) {
-            showToast('이미지 처리 중 오류가 발생했습니다.', 'error');
+            showToast('표정 이미지가 준비되었습니다. [추가]를 눌러주세요.', 'info');
+          } catch {
+            showToast('표정 이미지 처리 실패', 'error');
           }
         });
       });
 
+      // 새 표정 추가 버튼
       listEl.querySelectorAll('.btn-add-expr').forEach(btn => {
         btn.addEventListener('click', () => {
           const cid = btn.getAttribute('data-add-expr-char');
-          const char = state.characters.find(c => c.id === cid);
-          if (!char) return;
-          const nameInput = document.getElementById(`add-expr-name-${cid}`);
-          const urlInput = document.getElementById(`add-expr-url-${cid}`);
-          const fxSelect = document.getElementById(`add-expr-fx-${cid}`);
-          const name = (nameInput?.value || '').trim();
-          const url = (urlInput?.value || '').trim();
-          if (!name || !url) {
-            showToast('표정 이름과 이미지(URL 또는 파일)를 입력해 주세요.', 'error');
+          const wrap = btn.closest('div');
+          const nameInput = wrap && wrap.querySelector('.new-expr-name');
+          const urlInput = wrap && wrap.querySelector('.new-expr-url');
+          const name = (nameInput ? nameInput.value : '').trim() || '새 표정';
+          const url = (urlInput ? urlInput.value : '').trim();
+          if (!url) {
+            showToast('표정 이미지 URL을 입력하거나 파일을 선택해 주세요.', 'error');
             return;
           }
+          const char = state.characters.find(c => c.id === cid);
+          if (!char) return;
           const newExprId = 'expr-' + Date.now();
-          char.expressions.push({
-            id: newExprId,
-            name,
-            url,
-            effect: fxSelect ? fxSelect.value : ''
-          });
+          char.expressions.push({ id: newExprId, name, url, effect: '' });
           renderQuickExpressionBar();
           renderCharacterList();
           broadcastState();
-          showToast(`[${char.name}]의 '${name}' 표정이 추가되었습니다!`, 'success');
+          showToast(`[${name}] 표정이 추가되었습니다!`, 'success');
         });
       });
     }
@@ -2132,36 +2159,29 @@
       const grid = document.getElementById('background-grid');
       if (!grid) return;
 
-      const bgs = state.backgrounds || [];
-      if (bgs.length === 0) {
+      if (state.backgrounds.length === 0) {
         grid.innerHTML = `
-          <div class="col-span-2 py-8 px-4 text-center rounded-xl bg-zinc-950/60 border border-dashed border-zinc-800 space-y-1">
-            <p class="text-xs font-semibold text-zinc-400">등록된 배경이 없습니다</p>
-            <p class="text-[11px] text-zinc-500">아래에서 배경 이미지를 등록해 주세요.</p>
+          <div class="col-span-2 p-6 text-center rounded-xl bg-zinc-950/60 border border-dashed border-zinc-800 text-xs text-zinc-500">
+            등록된 배경이 없습니다. 아래에서 배경 이미지를 추가해 보세요.
           </div>
         `;
         return;
       }
 
-      grid.innerHTML = bgs.map(bg => {
-        const isActive = state.currentBgId === bg.id;
+      grid.innerHTML = state.backgrounds.map(bg => {
+        const active = state.activeBgId === bg.id;
         return `
-          <div data-bg-id="${escapeHtml(bg.id)}" class="bg-card cursor-pointer group relative rounded-xl overflow-hidden border-2 text-left transition ${
-            isActive ? 'border-indigo-500 shadow-lg shadow-indigo-500/20' : 'border-zinc-800 hover:border-zinc-600'
-          }">
-            <div class="aspect-video w-full bg-cover bg-center" style="background-image:url('${escapeHtml(bg.url)}')"></div>
-            <button data-del-bg="${escapeHtml(bg.id)}" title="배경 삭제" class="btn-del-bg absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/75 hover:bg-rose-600 text-[10px] font-bold text-zinc-200 hover:text-white border border-white/15 transition">삭제</button>
-            <div class="px-2.5 py-1.5 bg-zinc-950/90 flex items-center justify-between gap-1">
-              <span class="text-[11px] font-semibold text-zinc-200 truncate">${escapeHtml(bg.name)}</span>
-              ${isActive ? '<span class="text-[10px] font-bold text-indigo-400 shrink-0">사용 중</span>' : ''}
-            </div>
+          <div class="relative group rounded-xl overflow-hidden border ${active ? 'border-indigo-500 ring-2 ring-indigo-500/40' : 'border-zinc-800 hover:border-zinc-600'} bg-zinc-950 cursor-pointer transition">
+            <div data-select-bg="${escapeHtml(bg.id)}" class="bg-card-select aspect-video bg-cover bg-center" style="background-image:url('${escapeHtml(bg.url)}')"></div>
+            <div data-select-bg="${escapeHtml(bg.id)}" class="bg-card-select px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 truncate">${escapeHtml(bg.name)}</div>
+            <button data-del-bg="${escapeHtml(bg.id)}" class="btn-del-bg absolute top-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/75 hover:bg-rose-600 text-[10px] text-zinc-200 transition">삭제</button>
           </div>
         `;
       }).join('');
 
-      grid.querySelectorAll('.bg-card').forEach(card => {
-        card.addEventListener('click', () => {
-          state.currentBgId = card.getAttribute('data-bg-id');
+      grid.querySelectorAll('.bg-card-select').forEach(el => {
+        el.addEventListener('click', () => {
+          state.activeBgId = el.getAttribute('data-select-bg');
           renderBackgroundGrid();
           broadcastState();
         });
@@ -2170,15 +2190,12 @@
       grid.querySelectorAll('.btn-del-bg').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          const bgId = btn.getAttribute('data-del-bg');
-          const target = state.backgrounds.find(b => b.id === bgId);
-          state.backgrounds = state.backgrounds.filter(b => b.id !== bgId);
-          if (state.currentBgId === bgId) {
-            state.currentBgId = null;
-          }
+          const id = btn.getAttribute('data-del-bg');
+          state.backgrounds = state.backgrounds.filter(b => b.id !== id);
+          if (state.activeBgId === id) state.activeBgId = null;
           renderBackgroundGrid();
           broadcastState();
-          if (target) showToast(`[${target.name}] 배경이 삭제되었습니다.`, 'info');
+          showToast('배경이 삭제되었습니다.', 'info');
         });
       });
     }
@@ -2187,61 +2204,79 @@
       const grid = document.getElementById('cg-grid');
       if (!grid) return;
 
-      const cgs = state.cgs || [];
-      if (cgs.length === 0) {
+      if (state.cgs.length === 0) {
         grid.innerHTML = `
-          <div class="col-span-2 py-8 px-4 text-center rounded-xl bg-zinc-950/60 border border-dashed border-zinc-800 space-y-1">
-            <p class="text-xs font-semibold text-zinc-400">등록된 이벤트 CG가 없습니다</p>
-            <p class="text-[11px] text-zinc-500">아래에서 CG 이미지를 등록해 주세요.</p>
+          <div class="col-span-2 p-6 text-center rounded-xl bg-zinc-950/60 border border-dashed border-zinc-800 text-xs text-zinc-500">
+            등록된 이벤트 CG가 없습니다. 아래에서 CG 이미지를 추가해 보세요.
           </div>
         `;
         return;
       }
 
-      grid.innerHTML = cgs.map(cg => {
-        const isActive = state.activeCgId === cg.id;
+      grid.innerHTML = state.cgs.map(cg => {
+        const active = state.activeCgId === cg.id;
         return `
-          <div data-cg-id="${escapeHtml(cg.id)}" class="cg-card cursor-pointer group relative rounded-xl overflow-hidden border-2 text-left transition ${
-            isActive ? 'border-rose-500 shadow-lg shadow-rose-500/25' : 'border-zinc-800 hover:border-zinc-600'
-          }">
-            <div class="aspect-video w-full bg-cover bg-center" style="background-image:url('${escapeHtml(cg.url)}')"></div>
-            <button data-del-cg="${escapeHtml(cg.id)}" title="CG 삭제" class="btn-del-cg absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/75 hover:bg-rose-600 text-[10px] font-bold text-zinc-200 hover:text-white border border-white/15 transition">삭제</button>
-            <div class="px-2.5 py-1.5 bg-zinc-950/90 flex items-center justify-between gap-1">
-              <span class="text-[11px] font-semibold text-zinc-200 truncate">${escapeHtml(cg.name)}</span>
-              ${isActive ? '<span class="text-[10px] font-bold text-rose-400 shrink-0">실행 중</span>' : ''}
+          <div class="relative group rounded-xl overflow-hidden border ${active ? 'border-rose-500 ring-2 ring-rose-500/40' : 'border-zinc-800 hover:border-zinc-600'} bg-zinc-950 cursor-pointer transition">
+            <div data-select-cg="${escapeHtml(cg.id)}" class="cg-card-select aspect-video bg-cover bg-center" style="background-image:url('${escapeHtml(cg.url)}')"></div>
+            <div data-select-cg="${escapeHtml(cg.id)}" class="cg-card-select px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 truncate flex items-center justify-between">
+              <span class="truncate">${escapeHtml(cg.name)}</span>
+              ${active ? '<span class="text-[10px] text-rose-400 font-bold shrink-0">재생 중</span>' : ''}
             </div>
+            <button data-del-cg="${escapeHtml(cg.id)}" class="btn-del-cg absolute top-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/75 hover:bg-rose-600 text-[10px] text-zinc-200 transition">삭제</button>
           </div>
         `;
       }).join('');
 
-      grid.querySelectorAll('.cg-card').forEach(card => {
-        card.addEventListener('click', () => {
-          const cgId = card.getAttribute('data-cg-id');
-          state.activeCgId = cgId;
-          // CG 실행 시 대화창 잠시 숨기고 중앙 이미지도 치움
+      grid.querySelectorAll('.cg-card-select').forEach(el => {
+        el.addEventListener('click', () => {
+          const id = el.getAttribute('data-select-cg');
+          state.activeCgId = id;
           state.dialogueVisible = false;
           state.centerImage = null;
           renderCgGrid();
           broadcastState();
-          showToast('이벤트 CG를 실행했습니다. [대사창 보이기]로 대화를 이어갈 수 있습니다.', 'info');
+          showToast('이벤트 CG를 실행했습니다. 대사창을 켜려면 [대사창 보이기]를 누르세요.', 'info');
         });
       });
 
       grid.querySelectorAll('.btn-del-cg').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          const cgId = btn.getAttribute('data-del-cg');
-          const target = state.cgs.find(c => c.id === cgId);
-          state.cgs = state.cgs.filter(c => c.id !== cgId);
-          if (state.activeCgId === cgId) {
+          const id = btn.getAttribute('data-del-cg');
+          state.cgs = state.cgs.filter(c => c.id !== id);
+          if (state.activeCgId === id) {
             state.activeCgId = null;
             state.dialogueVisible = true;
           }
           renderCgGrid();
           broadcastState();
-          if (target) showToast(`[${target.name}] CG가 삭제되었습니다.`, 'info');
+          showToast('이벤트 CG가 삭제되었습니다.', 'info');
         });
       });
+    }
+
+    function sendDialogue() {
+      const input = document.getElementById('dialogue-input');
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+
+      const speaker = state.characters.find(c => c.id === state.speakerId);
+      state.dialogueText = text;
+      state.dialogueSeq = Date.now();
+      state.dialogueVisible = true;
+      state.backlog = [
+        ...(state.backlog || []).slice(-79),
+        {
+          speakerName: speaker ? speaker.name : '나레이션',
+          speakerColor: speaker ? speaker.color : '#71717a',
+          text,
+          time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+        }
+      ];
+
+      input.value = '';
+      broadcastState();
     }
 
     function openBacklogModal() {
@@ -2249,17 +2284,17 @@
       const list = document.getElementById('backlog-list');
       if (!modal || !list) return;
 
-      const logs = state.backlog || [];
-      if (logs.length === 0) {
-        list.innerHTML = `<p class="text-center text-zinc-500 py-8">아직 기록된 대사가 없습니다.</p>`;
+      const items = state.backlog || [];
+      if (items.length === 0) {
+        list.innerHTML = `<p class="text-center text-zinc-500 py-8 text-xs">아직 기록된 대사가 없습니다.</p>`;
       } else {
-        list.innerHTML = logs.map(item => `
-          <div class="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800/80 space-y-1">
+        list.innerHTML = items.map(item => `
+          <div class="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-1">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold" style="color:${escapeHtml(item.speakerColor || '#a1a1aa')}">${escapeHtml(item.speakerName || '나레이션')}</span>
+              <span class="text-xs font-bold" style="color:${escapeHtml(item.speakerColor || '#a1a1aa')}">${escapeHtml(item.speakerName)}</span>
               <span class="text-[10px] text-zinc-500">${escapeHtml(item.time || '')}</span>
             </div>
-            <p class="text-zinc-200 whitespace-pre-wrap leading-relaxed">${escapeHtml(item.text)}</p>
+            <p class="text-xs text-zinc-200 whitespace-pre-wrap leading-relaxed">${escapeHtml(item.text)}</p>
           </div>
         `).join('');
       }
@@ -2269,127 +2304,103 @@
       list.scrollTop = list.scrollHeight;
     }
 
-    function sendDialogue() {
-      const input = document.getElementById('dialogue-input');
-      if (!input) return;
-      const text = input.value.trim();
-      if (!text) return;
-
-      state.dialogueText = text;
-      state.dialogueSeq = (state.dialogueSeq || 0) + 1;
-      state.dialogueVisible = true;
-
-      const spk = state.speakerId
-        ? (state.characters || []).find(c => c.id === state.speakerId)
-        : null;
-
-      if (!Array.isArray(state.backlog)) state.backlog = [];
-      state.backlog.push({
-        speakerName: spk ? spk.name : '나레이션',
-        speakerColor: spk ? spk.color : '#a1a1aa',
-        text,
-        time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
-      });
-      if (state.backlog.length > 60) {
-        state.backlog = state.backlog.slice(-60);
-      }
-
-      input.value = '';
-      broadcastState();
-    }
-
     // -------------------------------------------------------------------------
-    // 8. 전체 UI 이벤트 바인딩
+    // 9. 이벤트 리스너 바인딩
     // -------------------------------------------------------------------------
     function bindAllEvents() {
-      // 로그인 / 회원가입 탭
+      // 로그인 / 회원가입 탭 전환
       const tabLogin = document.getElementById('auth-tab-login');
       const tabSignup = document.getElementById('auth-tab-signup');
       const nickGroup = document.getElementById('auth-nickname-group');
-      const authSubmitBtn = document.getElementById('auth-submit-btn');
-      const authErr = document.getElementById('auth-error-msg');
+      const submitBtn = document.getElementById('auth-submit-btn');
+      const errMsg = document.getElementById('auth-error-msg');
 
-      tabLogin.addEventListener('click', () => {
-        authMode = 'login';
-        tabLogin.className = 'py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition';
-        tabSignup.className = 'py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-zinc-200 transition';
-        nickGroup.classList.add('hidden');
-        authSubmitBtn.textContent = '로그인하기';
-        authErr.classList.add('hidden');
-      });
+      const switchAuthTab = (mode) => {
+        authMode = mode;
+        errMsg.classList.add('hidden');
+        if (mode === 'login') {
+          tabLogin.className = 'py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition';
+          tabSignup.className = 'py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-zinc-200 transition';
+          nickGroup.classList.add('hidden');
+          submitBtn.textContent = '로그인하기';
+        } else {
+          tabSignup.className = 'py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition';
+          tabLogin.className = 'py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-zinc-200 transition';
+          nickGroup.classList.remove('hidden');
+          submitBtn.textContent = '회원가입 후 시작하기';
+        }
+      };
 
-      tabSignup.addEventListener('click', () => {
-        authMode = 'signup';
-        tabSignup.className = 'py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition';
-        tabLogin.className = 'py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-zinc-200 transition';
-        nickGroup.classList.remove('hidden');
-        authSubmitBtn.textContent = '회원가입 & 시작하기';
-        authErr.classList.add('hidden');
-      });
+      tabLogin.addEventListener('click', () => switchAuthTab('login'));
+      tabSignup.addEventListener('click', () => switchAuthTab('signup'));
 
       document.getElementById('auth-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const username = document.getElementById('auth-username').value.trim();
-        const password = document.getElementById('auth-password').value;
         const nickname = document.getElementById('auth-nickname').value.trim();
-        const accounts = loadLocalAccounts();
+        const password = document.getElementById('auth-password').value;
+        const accounts = loadAccounts();
 
         if (!username || !password) {
-          authErr.textContent = '아이디와 비밀번호를 모두 입력해 주세요.';
-          authErr.classList.remove('hidden');
+          errMsg.textContent = '아이디와 비밀번호를 모두 입력해 주세요.';
+          errMsg.classList.remove('hidden');
           return;
         }
 
         if (authMode === 'signup') {
           if (accounts[username]) {
-            authErr.textContent = '이미 존재하는 아이디입니다.';
-            authErr.classList.remove('hidden');
+            errMsg.textContent = '이미 존재하는 아이디입니다.';
+            errMsg.classList.remove('hidden');
             return;
           }
-          accounts[username] = { username, password, nickname: nickname || username };
-          saveLocalAccounts(accounts);
+          accounts[username] = { password, nickname: nickname || username };
+          saveAccounts(accounts);
           saveSession({ username, nickname: nickname || username });
           showToast('회원가입이 완료되었습니다!', 'success');
           setView('lobby');
         } else {
           const acc = accounts[username];
           if (!acc || acc.password !== password) {
-            authErr.textContent = '아이디 또는 비밀번호가 일치하지 않습니다. (처음이라면 회원가입을 진행해 주세요)';
-            authErr.classList.remove('hidden');
+            errMsg.textContent = '아이디 또는 비밀번호가 올바르지 않습니다.';
+            errMsg.classList.remove('hidden');
             return;
           }
-          saveSession({ username: acc.username, nickname: acc.nickname });
-          showToast(`${acc.nickname}님, 환영합니다!`, 'success');
+          saveSession({ username, nickname: acc.nickname || username });
+          showToast(`${acc.nickname || username}님, 환영합니다!`, 'success');
           setView('lobby');
         }
       });
 
       document.getElementById('btn-guest-login').addEventListener('click', () => {
-        const guestNum = Math.floor(1000 + Math.random() * 9000);
-        saveSession({ username: `guest_${guestNum}`, nickname: `게스트_${guestNum}` });
-        showToast('게스트로 입장했습니다.', 'info');
+        const rand = Math.floor(1000 + Math.random() * 9000);
+        saveSession({ username: `guest_${rand}`, nickname: `게스트_${rand}` });
         setView('lobby');
       });
 
       document.getElementById('btn-logout').addEventListener('click', () => {
-        localStorage.removeItem(LOCAL_SESSION_KEY);
-        currentUser = null;
+        if (unsubRooms) { unsubRooms(); unsubRooms = null; }
+        saveSession(null);
         setView('login');
       });
 
-      // 새 방 만들기 모달
+      // 로비 검색
+      document.getElementById('lobby-search-input').addEventListener('input', renderLobbyRooms);
+
+      // 방 만들기 모달
       const createModal = document.getElementById('create-room-modal');
-      const closeCreateModal = () => {
-        createModal.classList.add('hidden');
-        createModal.classList.remove('flex');
-      };
-      document.getElementById('btn-open-create-room').addEventListener('click', () => {
+      const openCreateModal = () => {
         document.getElementById('create-room-title').value = '';
         document.getElementById('create-room-desc').value = '';
         document.getElementById('create-room-password').value = '';
         createModal.classList.remove('hidden');
         createModal.classList.add('flex');
-      });
+      };
+      const closeCreateModal = () => {
+        createModal.classList.add('hidden');
+        createModal.classList.remove('flex');
+      };
+
+      document.getElementById('btn-open-create-room').addEventListener('click', openCreateModal);
       document.getElementById('close-create-room-btn').addEventListener('click', closeCreateModal);
       document.getElementById('cancel-create-room-btn').addEventListener('click', closeCreateModal);
       document.getElementById('confirm-create-room-btn').addEventListener('click', async () => {
@@ -2401,34 +2412,28 @@
           return;
         }
         if (!pw) {
-          showToast('마스터 비밀번호를 입력해 주세요.', 'error');
+          showToast('마스터 비밀번호를 설정해 주세요.', 'error');
           return;
         }
         closeCreateModal();
         await createRoom(title, desc, pw);
       });
 
-      // 로비 검색
-      document.getElementById('lobby-search-input').addEventListener('input', renderLobbyRooms);
-
-      // 마스터 비밀번호 확인 모달
-      const submitMasterPw = () => {
-        if (!pendingMasterRoom) return;
-        const inputVal = document.getElementById('master-pw-input').value;
-        const errEl = document.getElementById('master-pw-error');
-        if (inputVal === pendingMasterRoom.masterPassword) {
-          const targetRoom = pendingMasterRoom;
-          closeMasterPasswordModal();
-          enterRoom(targetRoom, 'operator');
-        } else {
-          errEl.classList.remove('hidden');
-        }
-      };
+      // 마스터 비밀번호 모달
       document.getElementById('close-master-pw-btn').addEventListener('click', closeMasterPasswordModal);
       document.getElementById('cancel-master-pw-btn').addEventListener('click', closeMasterPasswordModal);
       document.getElementById('submit-master-pw-btn').addEventListener('click', submitMasterPw);
       document.getElementById('master-pw-input').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') submitMasterPw();
+      });
+
+      // 방 삭제 확인 모달
+      document.getElementById('close-delete-room-btn').addEventListener('click', closeDeleteRoomModal);
+      document.getElementById('cancel-delete-room-btn').addEventListener('click', closeDeleteRoomModal);
+      document.getElementById('confirm-delete-room-btn').addEventListener('click', async () => {
+        const rid = pendingDeleteRoomId;
+        closeDeleteRoomModal();
+        if (rid) await deleteRoomById(rid);
       });
 
       // 백로그 모달
@@ -2714,7 +2719,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 9. 앱 부팅 (URL 초대 링크 자동 입장 지원)
+    // 10. 앱 부팅 (URL 초대 링크 자동 입장 지원)
     // -------------------------------------------------------------------------
     async function bootstrapApp() {
       bindAllEvents();
@@ -2733,7 +2738,6 @@
           saveSession({ username: `player_${guestNum}`, nickname: `플레이어_${guestNum}` });
         }
 
-        // 로컬 또는 클라우드에서 방 정보 찾기
         let targetRoom = loadLocalRooms().find(r => r.id === urlRoomId);
         if (!targetRoom && cloudEnabled && db) {
           try {
